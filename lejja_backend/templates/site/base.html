@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="site-head glass" data-head>
+  <button type="button" class="fold site-fold" data-fold aria-controls="site-side" aria-expanded="false" aria-label="{% t 'Open the menu' %}">{% icon 'fold' 17 %}</button>
+  <a href="{% url 'website:home' %}#home" class="brand">{% logo 32 %}Lejja</a>
+  <nav class="hnav" aria-label="{% t 'Main' %}"><span class="spy"></span><a href="{% url 'website:home' %}#about" data-spy="about">{% t 'About' %}</a><a href="{% url 'website:home' %}#services" data-spy="services">{% t 'Services' %}</a><a href="{% url 'website:home' %}#price" data-spy="price">{% t 'Price' %}</a><a href="{% url 'website:home' %}#app" data-spy="app">{% t 'App' %}</a><a href="{% url 'website:home' %}#contact" data-spy="contact">{% t 'Contact' %}</a></nav>
+  <form class="sfind hfind" role="search" data-find-site data-none="{% t 'Nothing found' %}" data-here="{% t 'On this page' %}" data-links="{% t 'Links' %}"><input type="search" class="input" placeholder="{% t 'Search' %}" aria-label="{% t 'Search this site' %}" data-find-input autocomplete="off"><div class="sfound" data-find-out hidden></div></form>
+  <div class="row hright" style="gap:6px"><span class="hide-site-m">{% include "partials/toggles.html" %}</span><a class="btn sm hide-site-m" href="{% url 'shopapp:signin' %}">{% t 'Sign in' %}</a><a class="btn sm main" href="{% url 'shopapp:signup' %}">{% t 'Open your shop' %}</a></div>
+</header>
+<div class="drawer site-drawer">
+<aside class="side glass site-side" id="site-side" aria-label="{% t 'Main' %}">
+  <div class="brand">{% logo 36 %}<div><b>Lejja</b><small>{% t 'Bookkeeping for shops' %}</small></div>
+    <button type="button" class="fold" data-fold aria-label="{% t 'Close the menu' %}">{% icon 'fold' 16 %}</button></div>
+  <form class="sfind" role="search" data-find-site data-none="{% t 'Nothing found' %}" data-here="{% t 'On this page' %}" data-links="{% t 'Links' %}"><input type="search" class="input" placeholder="{% t 'Search this site' %}" aria-label="{% t 'Search this site' %}" data-find-input><div class="sfound" data-find-out hidden></div></form>
+  <nav aria-label="{% t 'Main' %}">
+    <div class="group" style="--i:0">{% t 'On this page' %}</div>
+    <a href="{% url 'website:home' %}#about" data-spy="about" style="--i:0">{% icon 'home' %}<span class="txt">{% t 'About' %}</span></a><a href="{% url 'website:home' %}#services" data-spy="services" style="--i:1">{% icon 'shop' %}<span class="txt">{% t 'Services' %}</span></a><a href="{% url 'website:home' %}#price" data-spy="price" style="--i:2">{% icon 'money' %}<span class="txt">{% t 'Price' %}</span></a><a href="{% url 'website:home' %}#app" data-spy="app" style="--i:3">{% icon 'phone' %}<span class="txt">{% t 'App' %}</span></a><a href="{% url 'website:home' %}#contact" data-spy="contact" style="--i:4">{% icon 'message' %}<span class="txt">{% t 'Contact' %}</span></a>
+    <div class="group" style="--i:5">{% t 'Your shop' %}</div>
+    <a href="{% url 'shopapp:signin' %}" style="--i:6">{% icon 'lock' %}<span class="txt">{% t 'Sign in' %}</span></a>
+    <a href="{% url 'shopapp:signup' %}" style="--i:7">{% icon 'plus' %}<span class="txt">{% t 'Open your shop' %}</span></a>
+  </nav>
+  <div class="foot"><div class="toggles">{% include "partials/toggles.html" %}</div></div>
+</aside>
+</div>
+<div class="scrim" data-scrim></div>
+<main class="site-main">{% block content %}{% endblock %}</main>
+<footer class="site-foot"><div class="wrap spread">
+  <div class="row" style="gap:10px">{% logo 28 %}<span>&copy; {% now 'Y' %} Lejja. {% t 'All rights reserved.' %}</span></div>
+  <div class="row" style="gap:16px"><a href="{% url 'website:privacy' %}">{% t 'Privacy' %}</a><a href="{% url 'website:terms' %}">{% t 'Terms' %}</a><a href="{% url 'shopapp:signin' %}">{% t 'Account' %}</a><span>{% t 'Made in Tanzania' %}</span></div>
+</div></footer>
+<a href="#home" class="totop glass" data-totop aria-label="{% t 'Back to top' %}" title="{% t 'Back to top' %}">
+  <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100"/></svg>{% icon 'up' 18 %}</a>
+{% endblock %}

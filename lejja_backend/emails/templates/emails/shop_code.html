@@ -1,0 +1,14 @@
+{% extends "emails/layout.html" %}
+{% block body %}
+{% if lang == 'sw' %}
+<p style="margin:0 0 14px">Habari,</p>
+<p style="margin:0 0 18px">Tumia namba hii kuingia Lejja. Inafanya kazi kwa dakika {{ minutes }}.</p>
+<p style="margin:0 0 18px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0B1630">{{ code }}</p>
+<p style="margin:0;color:#646B7A;font-size:13px">Kama hukuomba namba hii, puuza barua hii. Usimpe mtu yeyote namba hii.</p>
+{% else %}
+<p style="margin:0 0 14px">Hello,</p>
+<p style="margin:0 0 18px">Use this code to sign in to Lejja. It works for {{ minutes }} minutes.</p>
+<p style="margin:0 0 18px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0B1630">{{ code }}</p>
+<p style="margin:0;color:#646B7A;font-size:13px">If you did not ask for this code, ignore this email. Do not share the code with anyone.</p>
+{% endif %}
+{% endblock %}

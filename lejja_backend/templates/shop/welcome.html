@@ -1,0 +1,10 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Welcome' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Your shop is ready' %}</h1><p>{{ shop.name }} {% t 'is set up. A few steps and you are selling.' %}</p></div>
+{% if plan.status == 'trial' %}<span class="chip amber">{% t 'Trial' %}: {{ plan.days_left }} {% t 'days left' %}</span>{% endif %}</div>
+<section class="card glass rise d1" style="max-width:760px"><div class="list">
+{% for s in steps %}<a class="item" href="{% url s.url %}"><span class="avatar" style="{% if s.done %}background:var(--pill);color:var(--pill-fg){% endif %}">{% if s.done %}{% icon 'check' 17 %}{% else %}{{ forloop.counter }}{% endif %}</span><span class="grow"><b>{{ s.title|trw:request }}</b><br><span class="small muted">{{ s.text|trw:request }}</span></span><span class="btn sm">{% if s.done %}{% t 'Done' %}{% else %}{% t 'Start' %}{% endif %}</span></a>{% endfor %}
+</div>
+<form method="post" class="row end" style="margin-top:14px">{% csrf_token %}<button class="btn main">{% t 'Go to selling' %}</button></form></section>
+{% endblock %}

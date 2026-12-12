@@ -1,0 +1,25 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Voice words' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Voice words' %}</h1><p>{% t 'The words Lejja matches when a shop speaks a sale, a delivery or an expense. Phones get the changes the next time they sync.' %}</p></div>
+  <a class="btn main" href="{% if tab == 'words' %}{% url 'dashboard:voice_word_new' %}{% else %}{% url 'dashboard:voice_product_new' %}{% endif %}">{% icon 'plus' %}{% if tab == 'words' %}{% t 'Add words' %}{% else %}{% t 'Add product' %}{% endif %}</a></div>
+<div class="seg rise d1" style="margin-bottom:14px"><a href="?tab=products" class="{% if tab == 'products' %}on{% endif %}">{% t 'Products' %} {{ products }}</a><a href="?tab=words" class="{% if tab == 'words' %}on{% endif %}">{% t 'Other words' %} {{ words }}</a></div>
+<section class="card glass rise d2">
+<form class="row" style="margin-bottom:12px" data-autosubmit><input type="hidden" name="tab" value="{{ tab }}"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Find a word' %}" style="flex:1;min-width:180px">
+{% if tab == 'words' %}<select class="input" name="group" style="width:auto"><option value="">{% t 'All groups' %}</option>{% for v, l in groups %}<option value="{{ v }}" {% if request.GET.group == v %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select>
+{% else %}<select class="input" name="category" style="width:auto"><option value="">{% t 'All categories' %}</option>{% for c in categories %}<option value="{{ c }}" {% if request.GET.category == c %}selected{% endif %}>{{ c|trw:request }}</option>{% endfor %}</select>{% endif %}
+<button class="btn">{% icon 'search' 16 %}</button></form>
+<div class="tablewrap"><table class="t">
+{% if tab == 'words' %}
+<thead><tr><th>{% t 'Group' %}</th><th>{% t 'Meaning' %}</th><th>{% t 'Words' %}</th><th></th></tr></thead><tbody>
+{% for w in page %}<tr><td class="nowrap">{{ w.get_group_display|trw:request }}</td><td><b>{{ w.key }}</b></td><td class="small">{{ w.words }}</td><td class="num"><a class="btn sm" href="{% url 'dashboard:voice_word' w.pk %}">{% t 'Edit' %}</a></td></tr>
+{% empty %}<tr><td colspan="4" class="empty">{% t 'Nothing here.' %}</td></tr>{% endfor %}</tbody>
+{% else %}
+<thead><tr><th>{% t 'English' %}</th><th>{% t 'Kiswahili' %}</th><th class="hide-m">{% t 'Also heard as' %}</th><th class="hide-m">{% t 'Category' %}</th><th></th></tr></thead><tbody>
+{% for p in page %}<tr><td><b>{{ p.en }}</b>{% if p.graded %} <span class="chip">{% t 'Graded' %}</span>{% endif %}{% if not p.active %} <span class="chip red">{% t 'Off' %}</span>{% endif %}</td><td>{{ p.sw }}</td><td class="hide-m small">{{ p.say }}</td><td class="hide-m small">{{ p.category|trw:request }}</td>
+<td class="num"><a class="btn sm" href="{% url 'dashboard:voice_product' p.pk %}">{% t 'Edit' %}</a></td></tr>
+{% empty %}<tr><td colspan="5" class="empty">{% t 'Nothing here.' %}</td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% include "partials/pages.html" %}</section>
+{% endblock %}

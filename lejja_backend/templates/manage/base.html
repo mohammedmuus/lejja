@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{% block page_title %}{% endblock %} | Lejja management{% endblock %}
+{% block body %}
+<div class="shell">
+<aside class="side glass rise" aria-label="{% t 'Main' %}">
+  <div class="brand">{% logo 36 %}<div><b>Lejja</b><small>{% t 'Management' %}</small></div>
+    <button type="button" class="fold" data-fold aria-label="{% t 'Close the menu' %}" title="{% t 'Close the menu' %}">{% icon 'fold' 16 %}</button></div>
+  <nav aria-label="{% t 'Main' %}">
+    {% for group in admin_nav %}<div class="group">{{ group.label }}</div>
+    {% for item in group.items %}<a href="{{ item.url }}" class="{% if item.on %}on{% endif %}" title="{{ item.label }}">{% icon item.icon %}<span class="txt">{{ item.label }}</span></a>{% endfor %}{% endfor %}
+  </nav>
+  <div class="foot">
+    <div class="toggles">{% include "partials/toggles.html" %}</div>
+    <div class="who"><span class="avatar">{{ request.user.initials }}</span><div><b class="small">{{ request.user.name }}</b><small>{{ request.user.get_admin_role_display|default:"Super admin"|trw:request }}</small></div></div>
+    <form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}<button class="btn sm ghost" style="width:100%">{% icon 'out' 16 %}<span class="txt">{% t 'Sign out' %}</span></button></form>
+  </div>
+</aside>
+<div style="flex:1;min-width:0">
+  <header class="mtop">{% logo 32 %}<div><b>Lejja</b><small>{% t 'Management' %}</small></div><div class="row">{% include "partials/toggles.html" %}</div></header>
+  <main class="page" id="main">{% block content %}{% endblock %}</main>
+</div>
+</div>
+<nav class="mbar" aria-label="{% t 'Main' %}"><span class="bub"></span><span class="pdot"></span>
+  {% for item in admin_bar %}<a href="{{ item.url }}" class="{% if item.on %}on{% endif %}">{% icon item.icon 21 %}<span>{{ item.label }}</span></a>{% endfor %}
+</nav>
+{% endblock %}

@@ -1,0 +1,31 @@
+{# The shop's paper book, with the same sale kept in Lejja. Drawing only: all text is sample data. #}
+<div class="scene" aria-hidden="true">
+  <div class="plate"></div>
+  <div class="paper">
+    <div class="phead"><span>12 / 12</span><span>{% t 'Sales' %}</span></div>
+    <ol>
+      <li><span>Sukari 2kg</span><b>6,000</b></li>
+      <li><span>Mchele wa 2800 x 5</span><b>14,000</b></li>
+      <li><span>Soda kreti 1</span><b>18,000</b></li>
+      <li><span>Mama Halima (deni)</span><b>4,500</b></li>
+    </ol>
+    <div class="ptotal"><span>{% t 'Total' %}</span><b>42,500</b></div>
+    <span class="stamp">{% t 'Closed' %}</span>
+  </div>
+  <div class="phone">
+    <i class="key k1"></i><i class="key k2"></i><i class="key k3"></i>
+    <div class="screen">
+      <span class="island"></span>
+      <div class="shead"><b>{% t 'Sales today' %}</b><small>{% t 'Today' %}</small></div>
+      <div class="stotal"><small>TSh</small> <span data-tick="42500">42,500</span></div>
+      <ul>
+        <li><span>Sukari 2kg</span><em>{% t 'Cash' %}</em><b>6,000</b></li>
+        <li><span>Mchele wa 2800</span><em>{% t 'Cash' %}</em><b>14,000</b></li>
+        <li><span>Soda kreti</span><em>{% t 'Cash' %}</em><b>18,000</b></li>
+        <li><span>Mama Halima</span><em class="cr">{% t 'On credit' %}</em><b>4,500</b></li>
+      </ul>
+      <div class="saved">{% icon 'check' 13 %}{% t 'Saved' %}</div>
+      <span class="glare"></span>
+    </div>
+  </div>
+</div>

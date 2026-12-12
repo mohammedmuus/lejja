@@ -1,0 +1,20 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Subscriptions' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Subscriptions' %}</h1><p>TSh {{ price|tsh }} {% t 'a month for each shop.' %}</p></div></div>
+<div class="stats rise d1">
+  <a class="stat glass" href="?show=trial"><small>{% t 'Trial' %}</small><strong>{{ counts.trial }}</strong></a>
+  <a class="stat dark" href="?show=paid"><small>{% t 'Paid' %}</small><strong>{{ counts.paid }}</strong></a>
+  <a class="stat glass" href="?show=overdue"><small>{% t 'Overdue' %}</small><strong class="{% if counts.overdue %}red{% endif %}">{{ counts.overdue }}</strong></a>
+  <a class="stat glass" href="?show=readonly"><small>{% t 'Read only' %}</small><strong class="{% if counts.readonly %}red{% endif %}">{{ counts.readonly }}</strong></a>
+</div>
+<section class="card glass rise d2">
+<form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Shop or number' %}" style="flex:1;min-width:180px"><input type="hidden" name="show" value="{{ show }}">
+<div class="seg"><a href="?q={{ q }}" class="{% if not show %}on{% endif %}">{% t 'All' %}</a><a href="?show=ending&q={{ q }}" class="{% if show == 'ending' %}on{% endif %}">{% t 'Ending in 7 days' %}</a></div></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Shop' %}</th><th>{% t 'Status' %}</th><th>{% t 'Ends' %}</th><th class="num">{% t 'Days left' %}</th><th class="hide-m">{% t 'Reminders' %}</th></tr></thead><tbody>
+{% for p in page %}<tr><td><a class="link" href="{% url 'dashboard:shop' p.shop_id %}">{{ p.shop.name }}</a><br><span class="small muted">{{ p.shop.number }}</span></td>
+<td><span class="chip {% if p.status == 'paid' %}green{% elif p.status == 'trial' %}amber{% else %}red{% endif %}">{{ p.status_label|trw:request }}</span></td><td class="nowrap">{% day p.ends_on '%d %b %Y' %}</td><td class="num">{{ p.days_left }}</td>
+<td class="hide-m"><form method="post" class="row" style="gap:6px">{% csrf_token %}<input type="hidden" name="plan" value="{{ p.pk }}"><label class="row" style="gap:6px"><input type="checkbox" name="reminders" {% if p.reminders %}checked{% endif %}>SMS</label><button class="btn sm">{% t 'Save' %}</button></form></td></tr>
+{% empty %}<tr><td colspan="5" class="empty">{% t 'No plans here.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+{% endblock %}

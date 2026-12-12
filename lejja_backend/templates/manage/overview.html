@@ -1,0 +1,28 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Dashboard' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Dashboard' %}</h1><p>{% t 'Shops, plans and the health of the platform. Shop sales and money are never shown here.' %}</p></div></div>
+<div class="stats rise d1">
+  <div class="stat dark"><small>{% t 'Shops' %}</small><strong>{{ shops }}</strong><em>+{{ new_shops }} {% t 'in 30 days' %}</em></div>
+  <div class="stat glass"><small>{% t 'Paid plans' %}</small><strong>{{ status.paid }}</strong><em>{% t 'Trial' %} {{ status.trial }}</em></div>
+  <div class="stat glass"><small>{% t 'Monthly income' %}</small><strong>{{ mrr|tsh }}</strong><em>{% t 'Paid this month' %} {{ paid_month|tsh }}</em></div>
+  <a class="stat glass" href="{% url 'dashboard:subscriptions' %}?show=overdue"><small>{% t 'Overdue or read only' %}</small><strong class="{% if status.overdue or status.readonly %}red{% endif %}">{{ status.overdue|add:status.readonly }}</strong><em>{% t 'Read only' %} {{ status.readonly }}</em></a>
+</div>
+<div class="cols">
+<section class="card glass rise d2"><h2 style="margin-bottom:12px">{% t 'New shops, last 14 days' %}</h2>
+  <div style="display:grid;grid-template-columns:repeat(14,1fr);gap:6px;align-items:end;height:140px">{% for d in days %}<div title="{% day d.day '%d %b' %}: {{ d.n }}" style="display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:{{ d.bar }}%;min-height:3px;border-radius:6px;background:{% if forloop.last %}var(--red){% else %}var(--pill){% endif %}"></div></div>{% endfor %}</div>
+  <div class="spread small muted" style="margin-top:6px"><span>{% day days.0.day '%d %b' %}</span><span>{% t 'Today' %}</span></div>
+  {% if ending %}<h3 style="margin:18px 0 6px">{% t 'Plans ending in 3 days' %}</h3><div class="list">{% for p in ending %}<a class="item" href="{% url 'dashboard:shop' p.shop_id %}"><span class="grow"><b>{{ p.shop.name }}</b> <span class="small muted">{{ p.shop.number }}</span></span><span class="chip amber">{{ p.days_left }} {% t 'days' %}</span></a>{% endfor %}</div>{% endif %}
+</section>
+<section class="card glass rise d3"><h2 style="margin-bottom:10px">{% t 'Needs attention' %}</h2><div class="list">
+  <a class="item" href="{% url 'dashboard:support' %}"><span class="avatar">{% icon 'help' 17 %}</span><span class="grow">{% t 'Open support messages' %}</span><b>{{ open_tickets }}</b></a>
+  <a class="item" href="{% url 'dashboard:messages' %}?state=failed"><span class="avatar">{% icon 'message' 17 %}</span><span class="grow">{% t 'Failed SMS this week' %}</span><b class="{% if failed_sms %}red{% endif %}">{{ failed_sms }}</b></a>
+  <a class="item" href="{% url 'dashboard:messages' %}"><span class="avatar">{% icon 'send' 17 %}</span><span class="grow">{% t 'SMS balance' %} {% if sms.mode == 'off' %}<span class="chip red">{% t 'SMS is off' %}</span>{% endif %}</span><b class="{% if sms_low %}red{% endif %}">{{ sms.balance|tsh }}</b></a>
+  <a class="item" href="{% url 'dashboard:shops' %}?show=behind"><span class="avatar">{% icon 'wifi' 17 %}</span><span class="grow">{% t 'Shops behind on backup' %}</span><b class="{% if behind %}red{% endif %}">{{ behind }}</b></a>
+  <a class="item" href="{% url 'dashboard:messages' %}"><span class="avatar">{% icon 'phone' 17 %}</span><span class="grow">{% t 'Contact form messages' %}</span><b>{{ contacts }}</b></a>
+  <a class="item" href="{% url 'dashboard:backups' %}"><span class="avatar">{% icon 'backup' 17 %}</span><span class="grow">{% t 'Last backup' %}</span><span class="small">{% if last_backup %}{% day last_backup.created_at '%d %b %H:%M' %}{% else %}<span class="chip red">{% t 'None yet' %}</span>{% endif %}</span></a>
+</div></section>
+</div>
+<section class="card glass rise" style="margin-top:14px"><div class="card-head"><h2>{% t 'Latest activity' %}</h2>{% if request.user.is_super_admin %}<a class="btn sm" href="{% url 'dashboard:audit' %}">{% t 'Audit log' %}</a>{% endif %}</div>
+<div class="tablewrap"><table class="t"><tbody>{% for a in recent %}<tr><td class="nowrap">{% day a.created_at '%d %b %H:%M' %}</td><td>{{ a.actor_label }}</td><td>{{ a.get_action_display|trw:request }}</td><td>{{ a.record }}</td><td class="hide-m small muted">{% if a.shop %}{{ a.shop.name }}{% endif %}</td></tr>{% empty %}<tr><td class="empty">{% t 'Nothing yet.' %}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

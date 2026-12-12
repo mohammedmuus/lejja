@@ -1,0 +1,42 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Expenses' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Expenses' %}</h1><p>{% t 'Every shilling spent goes straight into profit and loss.' %}</p></div></div>
+<div class="stats two rise d1">
+  <div class="stat dark"><small>{% t 'Today' %}</small><strong>TSh {{ total_today|tsh }}</strong></div>
+  <div class="stat glass"><small>{% t 'This month' %}</small><strong>{{ total_month|tsh }}</strong></div>
+</div>
+<div class="cols">
+  <section class="card glass rise d2">
+    <h2 style="margin-bottom:12px">{% t 'Add expense' %}</h2>
+    {% if saved %}<div class="label" style="margin-bottom:8px">{% t 'Saved, one tap' %}</div>
+    <div class="row" style="gap:6px;margin-bottom:16px">{% for s in saved %}<span class="row" style="gap:0"><button type="button" class="chip" data-saved data-category="{{ s.category_id }}" data-amount="{{ s.amount }}" data-paid="{{ s.paid_from }}" data-name="{{ s.name }}">{{ s.name }}, {{ s.amount|tsh }}</button>
+      <form method="post" action="{% url 'shopapp:saved_remove' s.pk %}">{% csrf_token %}<button class="btn sm ghost icon" aria-label="{% t 'Remove' %}" title="{% t 'Remove' %}">&times;</button></form></span>{% endfor %}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" id="expenseform">{% csrf_token %}
+      <div class="grid2">
+        <label class="field"><span>{% t 'Category' %}</span><select name="category" required>{% for c in categories %}<option value="{{ c.pk }}">{{ c.name|trw:request }}</option>{% endfor %}</select></label>
+        <label class="field"><span>{% t 'Amount' %} (TSh)</span><input name="amount" inputmode="numeric" required placeholder="0"></label>
+        <label class="field"><span>{% t 'Paid from' %}</span><select name="paid_from">{% for v, l in paid_from %}<option value="{{ v }}">{{ l|trw:request }}</option>{% endfor %}</select></label>
+        <label class="field"><span>{% t 'Receipt' %}</span><input type="file" name="receipt" accept="image/jpeg,image/png,image/webp" style="padding-top:9px"></label>
+      </div>
+      <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="160" placeholder="{% t 'Note, for example boda to Kariakoo' %}"></label>
+      <label class="check"><input type="checkbox" name="save_item"><span><b>{% t 'Save for one tap next time' %}</b><small>{% t 'The note becomes the name.' %}</small></span></label>
+      <div class="row end" style="margin-top:10px"><button class="btn main">{% icon 'check' %}{% t 'Save expense' %}</button></div>
+    </form>
+  </section>
+  <section class="card glass rise d3">
+    <div class="card-head"><h2>{% t 'Categories' %}</h2></div>
+    <div class="list">{% for c in categories %}<a class="item" href="?category={{ c.pk }}"><span class="grow">{{ c.name|trw:request }}</span>{% if request.GET.category == c.pk|stringformat:'s' %}<span class="chip dark">{% t 'Shown' %}</span>{% endif %}</a>{% endfor %}</div>
+    {% if member.is_owner %}<form method="post" action="{% url 'shopapp:category_add' %}" class="row" style="margin-top:12px">{% csrf_token %}<input class="input" name="name" maxlength="60" placeholder="{% t 'New category' %}" style="flex:1;min-width:140px" required><button class="btn">{% t 'Add' %}</button></form>{% endif %}
+  </section>
+</div>
+<section class="card glass rise" style="margin-top:14px">
+  <div class="card-head"><h2>{% t 'Recorded expenses' %}</h2>{% if request.GET.category %}<a class="btn sm" href="{% url 'shopapp:expenses' %}">{% t 'Show all' %}</a>{% endif %}</div>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'Category' %}</th><th class="hide-m">{% t 'Note' %}</th><th>{% t 'Paid from' %}</th><th class="num">{% t 'Amount' %}</th><th></th></tr></thead><tbody>
+  {% for e in page %}<tr class="{% if e.voided_at %}void{% endif %}"><td class="nowrap">{% day e.created_at '%d %b %H:%M' %}</td><td>{{ e.category.name|trw:request }}</td><td class="hide-m">{{ e.note }}{% if e.voided_at %}<br><span class="small red">{% t 'Voided' %}: {{ e.void_reason }}</span>{% endif %}</td><td>{{ e.get_paid_from_display|trw:request }}</td><td class="num">{{ e.amount|tsh }}</td>
+  <td class="num nowrap">{% if e.receipt %}<a class="btn sm" href="{% url 'shopapp:expense_receipt' e.pk %}" target="_blank" rel="noopener">{% t 'Receipt' %}</a>{% endif %}{% if member.is_owner and not e.voided_at %} <button class="btn sm" data-open="void" data-action="{% url 'shopapp:expense_void' e.pk %}" data-label="{{ e.category.name|trw:request }}, TSh {{ e.amount|tsh }}">{% t 'Void' %}</button>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'No expenses yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+  {% include "partials/pages.html" %}
+</section>
+{% include "partials/void.html" %}
+{% endblock %}

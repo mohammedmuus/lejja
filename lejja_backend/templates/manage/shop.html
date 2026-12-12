@@ -1,0 +1,33 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{{ shop_obj.name }}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'dashboard:shops' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{{ shop_obj.name }}</h1><p>{{ shop_obj.number }}, {{ shop_obj.area }}. {% t 'Opened' %} {% day shop_obj.created_at '%d %b %Y' %}</p></div>
+{% if shop_obj.state == 'paused' %}<span class="chip red">{% t 'Paused' %}</span>{% endif %}</div>
+<div class="stats rise d1">
+  <div class="stat dark"><small>{% t 'Plan' %}</small><strong>{{ plan.status_label|trw:request }}</strong><em>{% t 'Until' %} {% day plan.ends_on '%d %b %Y' %}</em></div>
+  <div class="stat glass"><small>{% t 'Days left' %}</small><strong class="{% if plan.days_left < 0 %}red{% endif %}">{{ plan.days_left }}</strong></div>
+  <div class="stat glass"><small>{% t 'People' %}</small><strong>{{ members|length }}</strong></div>
+  <div class="stat glass"><small>{% t 'Last backup' %}</small><strong style="font-size:15px">{% if shop_obj.last_sync_at %}{% day shop_obj.last_sync_at '%d %b %H:%M' %}{% else %}-{% endif %}</strong></div>
+</div>
+<div class="cols">
+<div>
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Shop details' %}</h2><div class="list">
+  <div class="item"><span class="grow muted">{% t 'Owner' %}</span><b>{{ shop_obj.owner.name }}</b></div><div class="item"><span class="grow muted">{% t 'Contact' %}</span><span>{{ shop_obj.owner.contact }}</span></div>
+  <div class="item"><span class="grow muted">{% t 'Shop phone' %}</span><span>{{ shop_obj.phone|default:'-' }}</span></div><div class="item"><span class="grow muted">{% t 'Sells' %}</span><span>{{ shop_obj.get_sells_display|trw:request }}</span></div>
+  <div class="item"><span class="grow muted">TIN</span><span>{{ shop_obj.tin|default:'-' }}</span></div></div></section>
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'People' %}</h2><div class="list">{% for m in members %}<div class="item"><span class="avatar">{{ m.user.initials }}</span><span class="grow"><b>{{ m.user.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}{% if not m.active %}, {% t 'removed' %}{% endif %}</span></span><span class="small">{{ m.user.contact }}</span></div>{% endfor %}</div></section>
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Plan payments' %}</h2><div class="tablewrap"><table class="t"><tbody>{% for p in payments %}<tr><td>{% day p.created_at '%d %b %Y' %}</td><td>{{ p.get_method_display }}</td><td class="num">{{ p.amount|tsh }}</td><td><span class="chip {% if p.state == 'paid' %}green{% elif p.state == 'pending' %}amber{% else %}red{% endif %}">{{ p.get_state_display|trw:request }}</span></td></tr>{% empty %}<tr><td class="empty">{% t 'No payments yet.' %}</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<div>
+
+{% if can_plan %}<form method="post" class="card glass rise">{% csrf_token %}<input type="hidden" name="action" value="extend"><h2>{% t 'Add months without payment' %}</h2><p class="muted small" style="margin:2px 0 10px">{% t 'For a refund, a mistake or a promotion. The reason goes to the audit log.' %}</p>
+  <div class="grid2"><label class="field"><span>{% t 'Months' %}</span><input name="months" inputmode="numeric" value="1"></label><label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200"></label></div>
+  <div class="row end"><button class="btn">{% t 'Add months' %}</button></div></form>{% endif %}
+{% if request.user.is_super_admin %}<form method="post" class="card glass rise">{% csrf_token %}<input type="hidden" name="action" value="{% if shop_obj.state == 'paused' %}activate{% else %}pause{% endif %}">
+  <h2>{% if shop_obj.state == 'paused' %}{% t 'Turn the shop back on' %}{% else %}{% t 'Pause the shop' %}{% endif %}</h2><p class="muted small" style="margin:2px 0 10px">{% t 'A paused shop cannot sign in. Its records stay.' %}</p>
+  <label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200"></label><div class="row end"><button class="btn {% if shop_obj.state != 'paused' %}red{% else %}main{% endif %}">{% if shop_obj.state == 'paused' %}{% t 'Turn on' %}{% else %}{% t 'Pause' %}{% endif %}</button></div></form>{% endif %}
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Support' %}</h2><div class="list">{% for t in tickets %}<a class="item" href="{% url 'dashboard:ticket' t.pk %}"><span class="grow">{{ t.subject }}</span><span class="chip">{{ t.get_state_display|trw:request }}</span></a>{% empty %}<div class="empty">{% t 'Nothing yet.' %}</div>{% endfor %}</div></section>
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Messages sent' %}</h2><div class="list">{% for m in sent %}<div class="item"><span class="grow">{{ m.get_kind_display|trw:request }}<br><span class="small muted">{% day m.created_at '%d %b %H:%M' %}</span></span><span class="chip {% if m.state == 'sent' %}green{% else %}red{% endif %}">{{ m.get_state_display|trw:request }}</span></div>{% empty %}<div class="empty">{% t 'Nothing yet.' %}</div>{% endfor %}</div></section>
+</div>
+</div>
+{% endblock %}

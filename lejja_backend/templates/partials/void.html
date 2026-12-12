@@ -1,0 +1,6 @@
+<dialog id="void"><form method="post" class="dlg">{% csrf_token %}
+<h2>{% t 'Void this record' %}</h2>
+<p class="muted" style="margin-bottom:14px"><span data-fill="label"></span>. {% t 'It stays in the books as voided, with your reason. Only the owner can do this.' %}</p>
+<label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200" autocomplete="off"></label>
+<div class="row end"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn red">{% t 'Void' %}</button></div>
+</form></dialog>

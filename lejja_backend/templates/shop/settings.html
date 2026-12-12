@@ -1,0 +1,53 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Settings' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Settings' %}</h1><p>{{ shop.name }}, {{ shop.number }}</p></div>
+  <div class="row"><a class="btn" href="{% url 'shopapp:plan' %}">{% icon 'plan' %}{% t 'Plan and payments' %}</a><a class="btn" href="{% url 'shopapp:help' %}">{% icon 'help' %}{% t 'Help' %}</a></div></div>
+<div class="cols">
+<form method="post" class="card glass rise d1">{% csrf_token %}
+  <h2 style="margin-bottom:12px">{% t 'Shop details' %}</h2>
+  <fieldset {% if not member.is_owner %}disabled{% endif %} style="border:0;padding:0;margin:0">
+  <div class="grid2">
+    <label class="field"><span>{% t 'Shop name' %}</span><input name="name" value="{{ shop.name }}" maxlength="120" required></label>
+    <label class="field"><span>{% t 'Area' %}</span><input name="area" value="{{ shop.area }}" maxlength="120"></label>
+    <label class="field"><span>{% t 'Phone number' %}</span><input name="phone" value="{{ shop.phone|phone }}" inputmode="tel"></label>
+    <label class="field"><span>{% t 'Email' %}</span><input name="email" type="email" value="{{ shop.email }}"></label>
+    <label class="field"><span>{% t 'TIN number' %}</span><input name="tin" value="{{ shop.tin }}" maxlength="20"></label>
+    <label class="field"><span>{% t 'Day starts with cash of' %}</span><input name="opening_cash" inputmode="numeric" value="{{ shop.opening_cash }}"></label>
+  </div>
+  <div class="field"><span>{% t 'You sell' %}</span><div class="seg"><label><input type="radio" name="sells" value="retail" {% if shop.sells == 'retail' %}checked{% endif %}><span>{% t 'Retail' %}</span></label><label><input type="radio" name="sells" value="wholesale" {% if shop.sells == 'wholesale' %}checked{% endif %}><span>{% t 'Wholesale' %}</span></label><label><input type="radio" name="sells" value="both" {% if shop.sells == 'both' %}checked{% endif %}><span>{% t 'Both' %}</span></label></div></div>
+  <div class="field"><span>{% t 'Language of SMS to customers' %}</span><div class="seg"><label><input type="radio" name="shop_lang" value="sw" {% if shop.lang == 'sw' %}checked{% endif %}><span>Kiswahili</span></label><label><input type="radio" name="shop_lang" value="en" {% if shop.lang == 'en' %}checked{% endif %}><span>English</span></label></div></div>
+  <h3 style="margin:16px 0 4px">{% t 'Receipt' %}</h3>
+  <div class="field"><span>{% t 'Paper' %}</span><div class="seg"><label><input type="radio" name="receipt_paper" value="58" {% if shop.receipt_paper == '58' %}checked{% endif %}><span>58 mm</span></label><label><input type="radio" name="receipt_paper" value="80" {% if shop.receipt_paper == '80' %}checked{% endif %}><span>80 mm</span></label><label><input type="radio" name="receipt_paper" value="a4" {% if shop.receipt_paper == 'a4' %}checked{% endif %}><span>A4</span></label></div></div>
+  <label class="field"><span>{% t 'Words at the bottom' %}</span><input name="receipt_footer" value="{{ shop.receipt_footer }}" maxlength="120"></label>
+  <label class="check"><input type="checkbox" name="receipt_name" {% if shop.receipt_name %}checked{% endif %}><span><b>{% t 'Shop name at the top' %}</b></span></label>
+  <label class="check"><input type="checkbox" name="print_after_sale" {% if shop.print_after_sale %}checked{% endif %}><span><b>{% t 'Print after every sale' %}</b></span></label>
+  <label class="check"><input type="checkbox" name="sms_receipt" {% if shop.sms_receipt %}checked{% endif %}><span><b>{% t 'SMS receipt to credit customers' %}</b></span></label>
+  <h3 style="margin:16px 0 4px">{% t 'Alerts' %}</h3>
+  <label class="check"><input type="checkbox" name="low_alerts" {% if shop.low_alerts %}checked{% endif %}><span><b>{% t 'Low stock alerts' %}</b></span></label>
+  <label class="check"><input type="checkbox" name="day_end_reminder" {% if shop.day_end_reminder %}checked{% endif %}><span><b>{% t 'Remind me to close the day' %}</b></span></label>
+  {% if member.is_owner %}<div class="row end" style="margin-top:12px"><button class="btn main">{% icon 'check' %}{% t 'Save' %}</button></div>{% endif %}
+  </fieldset>
+</form>
+<div>
+<section class="card glass rise d2">
+  <div class="card-head"><h2>{% t 'Staff' %}</h2>{% if member.is_owner %}<button class="btn sm main" data-open="staffdlg" data-id="" data-name="" data-contact="">{% icon 'plus' 15 %}{% t 'Add' %}</button>{% endif %}</div>
+  <div class="list scroll">{% for m in members %}<div class="item"><span class="avatar">{{ m.user.initials }}</span><span class="grow"><b>{{ m.user.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}{% if not m.active %}, {% t 'removed' %}{% endif %}, {{ m.user.contact }}</span></span>
+    {% if member.is_owner and not m.is_owner %}<button class="btn sm" data-open="staffdlg" data-id="{{ m.pk }}" data-name="{{ m.user.name }}" data-contact="{{ m.user.contact }}">{% t 'Change' %}</button>{% endif %}</div>{% endfor %}</div>
+</section>
+{% if my_shops.count > 1 %}<section class="card glass rise"><h2 style="margin-bottom:8px">{% t 'Your shops' %}</h2>
+<div class="list">{% for m in my_shops %}<form method="post" action="{% url 'shopapp:switch' %}" class="item">{% csrf_token %}<input type="hidden" name="shop" value="{{ m.shop_id }}"><span class="grow"><b>{{ m.shop.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}</span></span>{% if m.shop_id == shop.pk %}<span class="chip dark">{% t 'Open' %}</span>{% else %}<button class="btn sm">{% t 'Open' %}</button>{% endif %}</form>{% endfor %}</div></section>{% endif %}
+<section class="card glass rise"><h2 style="margin-bottom:8px">{% t 'Your account' %}</h2>
+<p class="muted small" style="margin-bottom:12px">{{ request.user.name }}, {{ request.user.contact }}</p>
+<form method="post" action="{% url 'shopapp:signout' %}">{% csrf_token %}<button class="btn">{% icon 'out' %}{% t 'Sign out' %}</button></form></section>
+</div>
+</div>
+{% if member.is_owner %}<dialog id="staffdlg"><form method="post" action="{% url 'shopapp:staff' %}" class="dlg">{% csrf_token %}<input type="hidden" name="id" data-fill="id">
+  <h2>{% t 'Staff member' %}</h2><p class="muted small" style="margin-bottom:12px">{% t 'They sign in with their phone number or email and a code. Voiding is for the owner only.' %}</p>
+  <label class="field"><span>{% t 'Name' %}</span><input name="name" data-fill="name" maxlength="120"></label>
+  <label class="field"><span>{% t 'Phone number or email' %}</span><input name="contact" data-fill="contact"></label>
+  <label class="field"><span>{% t 'Role' %}</span><select name="role">{% for v, l in roles %}<option value="{{ v }}">{{ l|trw:request }}</option>{% endfor %}</select></label>
+  <div class="label">{% t 'May also' %}</div>{% for v, l in rights %}<label class="check"><input type="checkbox" name="rights" value="{{ v }}"><span><b>{{ l|trw:request }}</b></span></label>{% endfor %}
+  <div class="spread" style="margin-top:12px"><button class="btn ghost" name="remove" value="1" style="color:var(--redtext)">{% t 'Remove' %}</button><span class="row"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn main">{% t 'Save' %}</button></span></div>
+</form></dialog>{% endif %}
+{% endblock %}

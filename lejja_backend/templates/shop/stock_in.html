@@ -1,0 +1,19 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Stock in' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:stock' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Stock in' %}</h1><p>{% t 'Write what came in. Cartons and bags stay sealed until a sale opens them.' %}</p></div></div>
+{% if not products %}<div class="card glass"><p class="empty">{% t 'Add products first, then take stock in.' %} <a href="{% url 'shopapp:product_new' %}"><b>{% t 'Add product' %}</b></a></p></div>{% else %}
+<form class="card glass rise d1" id="deliver" data-after="{% url 'shopapp:stock_in' %}">
+  <div class="grid3"><label class="field"><span>{% t 'Supplier' %}</span><input name="supplier" maxlength="120"></label>
+    <label class="field"><span>{% t 'Paid by' %}</span><select name="paid_by">{% for v, l in paid_by %}<option value="{{ v }}">{{ l|trw:request }}</option>{% endfor %}</select></label>
+    <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="200"></label></div>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th>{% t 'Packs' %}</th><th>{% t 'Loose units' %}</th><th>{% t 'Price per pack' %}</th><th class="num">{% t 'Amount' %}</th><th></th></tr></thead><tbody id="drows">
+  <tr class="drow"><td><select class="input" style="min-width:170px"><option value="">{% t 'Choose' %}</option>{% for p in products %}<option value="{{ p.pk }}" data-cost="{{ p.buy_price }}" data-size="{{ p.pack_size }}" data-pack="{% if p.packed %}{{ p.pack_name }}{% else %}{{ p.unit_name }}{% endif %}">{{ p.name }}</option>{% endfor %}</select><span class="small muted packlabel"></span></td>
+    <td><input class="input packs" inputmode="numeric" placeholder="0" style="width:84px"></td><td><input class="input units" inputmode="decimal" placeholder="0" style="width:84px"></td><td><input class="input cost" inputmode="numeric" style="width:110px"></td><td class="num amount">0</td><td><button type="button" class="btn sm ghost drop" aria-label="{% t 'Remove' %}">&times;</button></td></tr>
+  </tbody><tfoot><tr><td colspan="4">{% t 'Total' %}</td><td class="num" id="dtotal">0</td><td></td></tr></tfoot></table></div>
+  <div class="spread" style="margin-top:12px"><button type="button" class="btn" id="addrow">{% icon 'plus' %}{% t 'Add a line' %}</button><button class="btn main">{% icon 'check' %}{% t 'Save stock in' %}</button></div>
+</form>
+<template id="rowtpl"><tr class="drow"><td><select class="input" style="min-width:170px"><option value="">{% t 'Choose' %}</option>{% for p in products %}<option value="{{ p.pk }}" data-cost="{{ p.buy_price }}" data-size="{{ p.pack_size }}" data-pack="{% if p.packed %}{{ p.pack_name }}{% else %}{{ p.unit_name }}{% endif %}">{{ p.name }}</option>{% endfor %}</select><span class="small muted packlabel"></span></td>
+    <td><input class="input packs" inputmode="numeric" placeholder="0" style="width:84px"></td><td><input class="input units" inputmode="decimal" placeholder="0" style="width:84px"></td><td><input class="input cost" inputmode="numeric" style="width:110px"></td><td class="num amount">0</td><td><button type="button" class="btn sm ghost drop" aria-label="{% t 'Remove' %}">&times;</button></td></tr></template>
+{% endif %}
+{% endblock %}

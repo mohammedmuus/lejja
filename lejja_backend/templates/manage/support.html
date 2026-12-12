@@ -1,0 +1,11 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Support' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Support' %}</h1><p>{% t 'Messages from shops, sent from the Help screen.' %}</p></div></div>
+<section class="card glass rise d1">
+<form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Subject or shop' %}" style="flex:1;min-width:180px"><input type="hidden" name="state" value="{{ state }}">
+<div class="seg"><a href="?state=open" class="{% if state == 'open' %}on{% endif %}">{% t 'Open' %} {{ counts.open|default:0 }}</a><a href="?state=waiting" class="{% if state == 'waiting' %}on{% endif %}">{% t 'Waiting' %} {{ counts.waiting|default:0 }}</a><a href="?state=solved" class="{% if state == 'solved' %}on{% endif %}">{% t 'Solved' %}</a><a href="?state=all" class="{% if state == 'all' %}on{% endif %}">{% t 'All' %}</a></div></form>
+<div class="list">{% for t in page %}<a class="item" href="{% url 'dashboard:ticket' t.pk %}"><span class="avatar">{{ t.shop.initials }}</span><span class="grow"><b>{{ t.subject }}</b><br><span class="small muted">{{ t.shop.name }}, {{ t.n }} {% t 'messages' %}, {% day t.updated_at '%d %b %H:%M' %}{% if t.assigned_to %}, {{ t.assigned_to }}{% endif %}</span></span><span class="chip {% if t.state == 'open' %}red{% elif t.state == 'waiting' %}amber{% else %}green{% endif %}">{{ t.get_state_display|trw:request }}</span></a>
+{% empty %}<div class="empty">{% t 'Nothing here.' %}</div>{% endfor %}</div>
+{% include "partials/pages.html" %}</section>
+{% endblock %}

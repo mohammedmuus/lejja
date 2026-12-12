@@ -1,0 +1,17 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Help' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:settings' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Help' %}</h1><p>{% t 'Write to the Lejja team. We answer here.' %}{% if site.support_whatsapp %} WhatsApp: {{ site.support_whatsapp }}{% endif %}</p></div></div>
+<div class="cols">
+<section class="card glass rise d1"><h2 style="margin-bottom:10px">{% t 'Your messages' %}</h2>
+{% for t in page %}<div class="card glass" style="margin-bottom:10px"><div class="spread"><b>{{ t.subject }}</b><span class="chip {% if t.state == 'solved' %}green{% elif t.state == 'waiting' %}amber{% endif %}">{{ t.get_state_display|trw:request }}</span></div>
+  <div class="list" style="margin-top:8px">{% for m in t.messages.all %}<div class="item"><span class="avatar">{% if m.from_team %}{% logo 22 %}{% else %}{{ m.author.initials|default:'?' }}{% endif %}</span><span class="grow">{{ m.text|linebreaksbr }}<br><span class="small muted">{% if m.from_team %}{% t 'Lejja team' %}{% else %}{{ m.author|default:'' }}{% endif %}, {% day m.created_at '%d %b %H:%M' %}</span></span></div>{% endfor %}</div>
+  {% if t.state != 'solved' %}<form method="post" class="row" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="ticket" value="{{ t.pk }}"><input class="input" name="text" maxlength="3000" placeholder="{% t 'Write a reply' %}" style="flex:1;min-width:180px" required><button class="btn">{% icon 'send' %}{% t 'Send' %}</button></form>{% endif %}
+</div>{% empty %}<div class="empty">{% t 'No messages yet.' %}</div>{% endfor %}
+{% include "partials/pages.html" %}</section>
+<form method="post" class="card glass rise d2">{% csrf_token %}<h2 style="margin-bottom:10px">{% t 'New message' %}</h2>
+  <label class="field"><span>{% t 'About' %}</span><input name="subject" maxlength="120" required></label>
+  <label class="field"><span>{% t 'Message' %}</span><textarea name="text" maxlength="3000" required></textarea></label>
+  <div class="row end"><button class="btn main">{% icon 'send' %}{% t 'Send message' %}</button></div></form>
+</div>
+{% endblock %}

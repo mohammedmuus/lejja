@@ -1,0 +1,23 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Stock' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Stock' %}</h1><p>{% t 'Sealed packs and loose units are counted apart, so the shelf and the books agree.' %}</p></div>
+  <div class="row"><a class="btn main" href="{% url 'shopapp:stock_in' %}">{% icon 'plus' %}{% t 'Stock in' %}</a>{% if member.is_owner or member.rights %}<a class="btn" href="{% url 'shopapp:product_new' %}">{% t 'Add product' %}</a>{% endif %}</div></div>
+<div class="stats three rise d1">
+  <div class="stat dark"><small>{% t 'Stock at cost' %}</small><strong>TSh {{ value|floatformat:0|tsh }}</strong></div>
+  <div class="stat glass"><small>{% t 'Products' %}</small><strong>{{ count }}</strong></div>
+  <a class="stat glass" href="?show=low"><small>{% t 'Running low' %}</small><strong class="{% if low %}red{% endif %}">{{ low }}</strong></a>
+</div>
+<section class="card glass rise d2">
+  <form class="row" style="margin-bottom:12px" method="get"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Find product' %}" style="flex:1;min-width:180px">
+    <div class="seg"><a href="?show=active" class="{% if show == 'active' %}on{% endif %}">{% t 'All' %}</a><a href="?show=low" class="{% if show == 'low' %}on{% endif %}">{% t 'Low' %}</a><a href="?show=hidden" class="{% if show == 'hidden' %}on{% endif %}">{% t 'Hidden' %}</a></div></form>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th class="hide-m">{% t 'Category' %}</th><th>{% t 'In stock' %}</th><th class="num hide-m">{% t 'Retail' %}</th><th class="num hide-m">{% t 'Wholesale' %}</th><th class="hide-m"></th></tr></thead><tbody>
+  {% for p in page %}<tr><td><a class="link" href="{% url 'shopapp:product' p.pk %}">{{ p.name }}</a><br><span class="small muted">{% if p.packed %}{{ p.pack_name }} {% t 'of' %} {{ p.pack_size|qty }} {{ p.unit_name }}{% else %}{{ p.unit_name }}{% endif %}</span></td>
+    <td class="hide-m">{{ p.category }}</td><td>{% if p.low %}<span class="chip red">{{ p.stock_label }}</span>{% else %}{{ p.stock_label }}{% endif %}</td>
+    <td class="num hide-m">{{ p.retail_price|tsh }}</td><td class="num hide-m">{{ p.wholesale_price|tsh }}</td><td class="num hide-m"><a class="btn sm" href="{% url 'shopapp:product' p.pk %}">{% t 'Stock card' %}</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'No products here.' %} <a href="{% url 'shopapp:product_new' %}"><b>{% t 'Add product' %}</b></a></td></tr>{% endfor %}</tbody></table></div>
+  {% include "partials/pages.html" %}
+</section>
+{% if deliveries %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Latest deliveries' %}</h2>
+<div class="list">{% for d in deliveries %}<div class="item"><span class="avatar">{% icon 'box' 17 %}</span><span class="grow"><b>{{ d.label }}</b>{% if d.supplier %}, {{ d.supplier|trw:request }}{% endif %}<br><span class="small muted">{% day d.created_at '%d %b %H:%M' %}, {{ d.by|default:'' }}, {{ d.get_paid_by_display|trw:request }}</span></span><b class="nowrap">{{ d.total|tsh }}</b></div>{% endfor %}</div></section>{% endif %}
+{% endblock %}

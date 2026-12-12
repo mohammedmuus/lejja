@@ -1,0 +1,7 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'More' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'More' %}</h1></div></div>
+{% for g in admin_nav %}<section class="card glass rise"><div class="label" style="margin-bottom:6px">{{ g.label }}</div><div class="list">{% for i in g.items %}<a class="item" href="{{ i.url }}"><span class="avatar">{% icon i.icon 17 %}</span><span class="grow"><b>{{ i.label }}</b></span>&rsaquo;</a>{% endfor %}</div></section>{% endfor %}
+<form method="post" action="{% url 'dashboard:logout' %}" class="card glass" style="margin-top:14px">{% csrf_token %}<button class="btn">{% icon 'out' %}{% t 'Sign out' %}</button></form>
+{% endblock %}

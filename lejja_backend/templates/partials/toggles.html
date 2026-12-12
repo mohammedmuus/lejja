@@ -1,0 +1,5 @@
+<form method="post" action="{% url 'website:prefs' %}" class="row" style="gap:6px">{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<span class="seg"><button name="lang" value="en" class="{% if lang == 'en' %}on{% endif %}" aria-label="English">EN</button><button name="lang" value="sw" class="{% if lang == 'sw' %}on{% endif %}" aria-label="Kiswahili">SW</button></span>
+<button class="btn sm icon" name="theme" value="{% if theme == 'dark' %}light{% else %}dark{% endif %}" aria-label="{% if theme == 'dark' %}{% t 'Light' %}{% else %}{% t 'Dark' %}{% endif %}" title="{% if theme == 'dark' %}{% t 'Light' %}{% else %}{% t 'Dark' %}{% endif %}">{% if theme == 'dark' %}{% icon 'sun' 16 %}{% else %}{% icon 'moon' 16 %}{% endif %}</button>
+</form>

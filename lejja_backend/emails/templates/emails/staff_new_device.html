@@ -1,0 +1,8 @@
+{% extends "emails/layout.html" %}
+{% block body %}
+<p style="margin:0 0 14px">A new device signed in to Lejja management with your account.</p>
+<p style="margin:0 0 6px"><b>Device:</b> {{ device }}</p>
+<p style="margin:0 0 6px"><b>When:</b> {{ when|date:"d M Y, H:i" }}</p>
+<p style="margin:0 0 18px"><b>Address:</b> {{ ip|default:"unknown" }}</p>
+<p style="margin:0;color:#646B7A;font-size:13px">If this was you, there is nothing to do. If not, ask a super admin to turn your account off and send you a new password link.</p>
+{% endblock %}

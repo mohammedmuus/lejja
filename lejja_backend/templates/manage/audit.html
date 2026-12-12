@@ -1,0 +1,15 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Audit log' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Audit log' %}</h1><p>{% t 'Every admin, shop and system action. Entries cannot be changed or removed.' %}</p></div><a class="btn" href="{% url 'dashboard:audit_export' %}?{{ request.GET.urlencode }}">{% icon 'download' %}Excel</a></div>
+<section class="card glass rise d1">
+<form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ request.GET.q }}" placeholder="{% t 'Who, record, shop or address' %}" style="flex:1;min-width:180px">
+<select class="input" name="where" style="width:auto"><option value="">{% t 'Everywhere' %}</option><option value="platform" {% if request.GET.where == 'platform' %}selected{% endif %}>{% t 'Management' %}</option><option value="shops" {% if request.GET.where == 'shops' %}selected{% endif %}>{% t 'Shops' %}</option></select>
+<select class="input" name="action" style="width:auto"><option value="">{% t 'Any action' %}</option>{% for v, l in actions %}<option value="{{ v }}" {% if request.GET.action == v %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select>
+<input type="date" class="input" name="from" value="{{ request.GET.from }}" style="width:auto"><input type="date" class="input" name="to" value="{{ request.GET.to }}" style="width:auto"><button class="btn">{% icon 'search' 16 %}</button></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Time' %}</th><th>{% t 'Who' %}</th><th>{% t 'Action' %}</th><th>{% t 'Record' %}</th><th class="hide-m">{% t 'Change' %}</th><th class="hide-m">{% t 'Address' %}</th></tr></thead><tbody>
+{% for a in page %}<tr><td class="nowrap">{% day a.created_at '%d %b %H:%M:%S' %}</td><td>{{ a.actor_label }}{% if not a.platform %}<br><span class="small muted">{{ a.shop|default:'' }}</span>{% endif %}</td><td><span class="chip {% if a.action == 'failed_sign_in' or a.action == 'voided' %}red{% endif %}">{{ a.get_action_display|trw:request }}</span></td><td>{{ a.record }}{% if a.reason %}<br><span class="small muted">{% t 'Reason' %}: {{ a.reason }}</span>{% endif %}</td><td class="hide-m small">{{ a.change }}</td><td class="hide-m small">{{ a.ip|default:'' }}<br><span class="muted">{{ a.device }}</span></td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% t 'Nothing here.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+{% if blocked %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Blocked addresses' %}</h2><div class="list">{% for b in blocked %}<div class="item"><span class="grow"><b>{{ b.ip }}</b><br><span class="small muted">{{ b.reason }}, {% day b.created_at '%d %b %H:%M' %}</span></span>{% if request.user.is_super_admin %}<form method="post" action="{% url 'dashboard:unblock' b.pk %}">{% csrf_token %}<button class="btn sm">{% t 'Unblock' %}</button></form>{% endif %}</div>{% endfor %}</div></section>{% endif %}
+{% endblock %}

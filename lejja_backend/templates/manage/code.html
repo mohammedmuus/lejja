@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% t 'Enter the code' %} | Lejja{% endblock %}
+{% block body %}
+<div class="auth" style="grid-template-columns:1fr"><section class="form"><div class="box rise">
+  <div class="spread" style="margin-bottom:22px"><span class="row" style="gap:8px">{% logo 34 %}<b>Lejja</b> <span class="chip">{% t 'Management' %}</span></span>{% include "partials/toggles.html" %}</div>
+  <div class="card glass">
+    <h2>{% t 'Enter the code' %}</h2><p class="muted" style="margin:4px 0 16px">{% t 'We sent a 6 digit code by email to' %} <b>{{ masked }}</b>.</p>
+    {% if error %}<div class="note red" style="margin-bottom:12px">{{ error }}</div>{% endif %}
+    <form method="post">{% csrf_token %}<label class="field"><span class="sr">{% t 'Code' %}</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></label>
+    <button class="btn main" style="width:100%">{% t 'Continue' %}</button></form>
+    <form method="post" class="row end" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="resend" value="1"><button class="btn sm" data-countdown="60">{% t 'Send a new code' %}</button></form>
+  </div>
+</div></section></div>
+{% endblock %}

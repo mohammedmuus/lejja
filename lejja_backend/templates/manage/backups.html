@@ -1,0 +1,24 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Backups' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Backups' %}</h1><p>{% t 'A backup is made every night and the newest 30 are kept. Each zip holds the database, shop files, the code and restore.py.' %}</p></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="make"><button class="btn main" {% if busy %}disabled{% endif %}>{% icon 'backup' %}{% if busy %}{% t 'Being made' %}{% else %}{% t 'Make a backup now' %}{% endif %}</button></form></div>
+<div class="stats three rise d1">
+  <div class="stat dark"><small>{% t 'Backups kept' %}</small><strong>{{ page.paginator.count }}</strong></div>
+  <div class="stat glass"><small>{% t 'Space used' %}</small><strong>{{ total|filesizeformat }}</strong></div>
+  <div class="stat glass"><small>{% t 'Restore needs a second admin' %}</small><strong>{% if security.restore_second_admin %}{% t 'Yes' %}{% else %}{% t 'No' %}{% endif %}</strong></div>
+</div>
+<section class="card glass rise d2"><div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Made' %}</th><th>{% t 'Kind' %}</th><th class="hide-m">{% t 'What it holds' %}</th><th class="num">{% t 'Size' %}</th><th>{% t 'Status' %}</th><th></th></tr></thead><tbody>
+{% for b in page %}<tr><td class="nowrap">{% day b.created_at '%d %b %Y %H:%M' %}</td><td>{% if b.kind == 'nightly' %}{% t 'Nightly' %}{% else %}{% t 'By hand' %}{% endif %}<br><span class="small muted">{{ b.made_by|default:'' }}</span></td><td class="hide-m small">{{ b.summary|default:b.error }}</td><td class="num">{% if b.size %}{{ b.size_label }}{% endif %}</td>
+<td><span class="chip {% if b.state == 'ready' %}green{% elif b.state == 'making' %}amber{% else %}red{% endif %}">{{ b.get_state_display|trw:request }}</span></td>
+<td class="num nowrap">{% if b.state == 'ready' %}{% if request.user.is_super_admin %}<a class="btn sm" href="{% url 'dashboard:backup_file' b.pk %}">{% icon 'download' 15 %}</a>{% endif %} <button class="btn sm" data-open="restoredlg" data-backup="{{ b.pk }}" data-label="{% day b.created_at '%d %b %Y %H:%M' %}">{% t 'Restore' %}</button>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% t 'No backups yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:6px">{% t 'Restore requests' %}</h2><p class="muted small" style="margin-bottom:10px">{% t 'Once approved, a super admin downloads the zip and runs restore.py on the server, as its READ ME explains.' %}</p>
+<div class="list">{% for r in asks %}<div class="item"><span class="grow"><b>{% day r.backup.created_at '%d %b %Y %H:%M' %}</b> <span class="small muted">{% t 'asked by' %} {{ r.asked_by }}, {% day r.created_at '%d %b %H:%M' %}</span><br><span class="small">{{ r.reason }}</span>{% if r.decided_by %}<br><span class="small muted">{{ r.get_state_display|trw:request }}: {{ r.decided_by }}</span>{% endif %}</span>
+{% if r.state == 'waiting' and r.asked_by_id != request.user.pk %}<form method="post" class="row" style="gap:6px">{% csrf_token %}<input type="hidden" name="ask" value="{{ r.pk }}"><button class="btn sm" name="action" value="refuse">{% t 'Refuse' %}</button><button class="btn sm main" name="action" value="approve">{% t 'Approve' %}</button></form>{% else %}<span class="chip {% if r.state == 'approved' %}green{% elif r.state == 'waiting' %}amber{% else %}red{% endif %}">{{ r.get_state_display|trw:request }}</span>{% endif %}</div>{% empty %}<div class="empty">{% t 'None yet.' %}</div>{% endfor %}</div></section>
+<dialog id="restoredlg"><form method="post" class="dlg">{% csrf_token %}<input type="hidden" name="action" value="restore"><input type="hidden" name="backup" data-fill="backup">
+<h2>{% t 'Ask to restore' %}</h2><p class="muted" style="margin-bottom:12px">{% t 'Backup of' %} <b data-fill="label"></b>. {% t 'Everything after it would be lost.' %}</p>
+<label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200"></label>
+<div class="row end"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn red">{% t 'Ask to restore' %}</button></div></form></dialog>
+{% endblock %}

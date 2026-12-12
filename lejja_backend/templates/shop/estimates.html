@@ -1,0 +1,77 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Estimates' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Estimates' %}</h1><p>{% t 'What your own records say about next month, and what to do about it.' %}</p></div></div>
+
+<form method="get" class="row rise d1 est-pick" data-compute>
+  <div class="seg">{% for m in choices %}<label><input type="radio" name="months" value="{{ m }}" {% if m == months %}checked{% endif %}><span>{% if m == 12 %}{% t '12 months' %}{% elif m == 6 %}{% t '6 months' %}{% else %}{% t '3 months' %}{% endif %}</span></label>{% endfor %}</div>
+  <button class="btn main" name="run" value="1">{% icon 'trend' %}{% if e %}{% t 'Work out again' %}{% else %}{% t 'Make estimates' %}{% endif %}</button>
+</form>
+
+<section class="card glass computing" data-computing hidden aria-live="polite">
+  <svg viewBox="0 0 320 140" aria-hidden="true">
+    <line class="grid" x1="10" x2="310" y1="30" y2="30"/><line class="grid" x1="10" x2="310" y1="70" y2="70"/><line class="grid" x1="10" x2="310" y1="110" y2="110"/>
+    <g class="bars"><rect x="20" y="70" width="18" height="40" rx="4"/><rect x="62" y="62" width="18" height="48" rx="4"/><rect x="104" y="74" width="18" height="36" rx="4"/><rect x="146" y="56" width="18" height="54" rx="4"/><rect x="188" y="48" width="18" height="62" rx="4"/><rect x="230" y="40" width="18" height="70" rx="4"/></g>
+    <polyline class="run" points="12,96 52,86 94,92 136,70 178,62 220,46"/>
+    <polyline class="run run2" points="12,112 52,108 94,110 136,100 178,98 220,90"/>
+    <polyline class="ahead" points="220,46 262,40 306,30"/>
+  </svg>
+  <b>{% t 'Working out your estimates' %}</b>
+  <p data-steps="{% t 'Reading your sales' %}|{% t 'Adding up expenses' %}|{% t 'Checking stock and debts' %}|{% t 'Drawing the trend' %}|{% t 'Writing the advice' %}">{% t 'Reading your sales' %}</p>
+</section>
+
+<div class="est-results" data-results>
+{% if not e %}
+<section class="card glass rise d2 est-intro">
+  <h2>{% t 'How it works' %}</h2>
+  <ol>
+    <li>{% t 'Choose how far back to look: 3, 6 or 12 months.' %}</li>
+    <li>{% t 'Lejja reads your sales, expenses, stock and debts for that time.' %}</li>
+    <li>{% t "You get next month's estimate, the trends in line charts and short advice on what to stock and what to change." %}</li>
+  </ol>
+  <p class="muted small">{% t 'Estimates follow your past records. They are a guide, not a promise.' %}</p>
+</section>
+{% else %}
+
+<div class="stats rise d2">
+  <div class="stat dark"><small>{% t 'Profit next month, estimated' %}</small><strong>{% if e.enough %}TSh {{ e.next.net_profit|tsh }}{% else %}...{% endif %}</strong>
+    <em>{% if e.enough %}{% t 'Likely between' %} {{ e.next.low|tsh }} {% t 'and' %} {{ e.next.high|tsh }}{% else %}{% t 'Not enough history yet' %}{% endif %}</em></div>
+  <div class="stat glass"><small>{% t 'Sales next month, estimated' %}</small><strong>{% if e.enough %}{{ e.next.net|tsh }}{% else %}...{% endif %}</strong><em>{% t 'Expenses' %} {{ e.next.expenses|tsh }}</em></div>
+  <div class="stat glass"><small>{% t 'Sales trend' %}</small><strong class="{% if change_pct > 0 %}up{% elif change_pct < 0 %}down{% endif %}">{% if change_pct > 0 %}+{% endif %}{{ change_pct }}%</strong><em>{% t 'a month' %}</em></div>
+  <div class="stat glass"><small>{% t 'Profit in this period' %}</small><strong>{{ e.totals.net_profit|tsh }}</strong><em>{% t 'Margin' %} {% widthratio e.totals.margin 1 100 %}%</em></div>
+</div>
+
+<section class="card glass rise est-advice">
+  <h2>{% t 'What to do next month' %}</h2>
+  <ol>{% for a in e.advice %}<li class="k-{{ a.kind }}"><span class="n">{{ forloop.counter }}</span><p>{{ a.text }}</p></li>{% empty %}<li><p>{% t 'Nothing stands out. Keep doing what you are doing.' %}</p></li>{% endfor %}</ol>
+</section>
+
+<div class="cols est-charts">
+<section class="card glass rise"><h2>{% t 'Sales and profit' %}</h2>
+  <div class="legend"><span class="c1">{% t 'Net sales' %}</span><span class="c2">{% t 'Gross profit' %}</span><span class="c3">{% t 'Net profit' %}</span><span class="dashk">{% t 'Estimate' %}</span></div>
+  {{ chart_sales }}</section>
+<section class="card glass rise"><h2>{% t 'Profit and expenses' %}</h2>
+  <div class="legend"><span class="c2">{% t 'Gross profit' %}</span><span class="c4">{% t 'Expenses' %}</span><span class="dashk">{% t 'Estimate' %}</span></div>
+  {{ chart_costs }}</section>
+</div>
+
+{% if e.lines %}<section class="card glass rise" style="margin-top:14px"><h2>{% t 'Profit from your best products' %}</h2>
+  <div class="legend">{% for l in e.lines %}<span class="p{{ forloop.counter }}">{{ l.name }}</span>{% endfor %}</div>
+  {{ chart_products }}</section>{% endif %}
+
+{% if e.products %}<section class="card glass rise" style="margin-top:14px"><h2>{% t 'Products that make you money' %}</h2>
+<div class="tablewrap scroll"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th class="num">{% t 'Profit' %}</th><th class="num hide-m">{% t 'Margin' %}</th><th class="num hide-m">{% t 'Sells a week' %}</th><th class="num">{% t 'Stock lasts' %}</th></tr></thead><tbody>
+{% for p in e.products|slice:":10" %}<tr><td><b>{{ p.name }}</b></td><td class="num">{{ p.profit|tsh }}</td><td class="num hide-m">{% widthratio p.margin 1 100 %}%</td><td class="num hide-m">{{ p.per_week|floatformat:"-1" }} {{ p.unit|trw:request }}</td>
+<td class="num">{% if p.cover is None %}<span class="muted">{% t 'Not selling' %}</span>{% elif p.cover <= 0 %}<span class="chip red">{% t 'Run out' %}</span>{% elif p.cover < 14 %}<span class="chip amber">{{ p.cover }} {% t 'days' %}</span>{% else %}{{ p.cover }} {% t 'days' %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+
+<form method="get" action="{% url 'shopapp:estimates_file' %}" class="card glass rise est-download" style="margin-top:14px">
+  <input type="hidden" name="months" value="{{ months }}">
+  <div class="grow"><h2>{% t 'Download this analysis' %}</h2><p class="muted small">{% t 'The same estimates, charts and advice, as a branded PDF or an Excel workbook.' %}</p></div>
+  <div class="seg"><label><input type="radio" name="lang" value="en" {% if lang == 'en' %}checked{% endif %}><span>English</span></label><label><input type="radio" name="lang" value="sw" {% if lang == 'sw' %}checked{% endif %}><span>Kiswahili</span></label></div>
+  <div class="row"><button class="btn" name="format" value="xlsx">{% icon 'download' %}Excel</button><button class="btn main" name="format" value="pdf">{% icon 'download' %}PDF</button></div>
+</form>
+<p class="muted small" style="margin-top:10px">{% t 'From' %} {% day e.from '%d %b %Y' %} {% t 'to' %} {% day e.to '%d %b %Y' %}. {% t 'Estimates follow your past records. They are a guide, not a promise.' %}</p>
+{% endif %}
+</div>
+{% endblock %}

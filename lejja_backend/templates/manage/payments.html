@@ -1,0 +1,26 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Payments' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Payments' %}</h1><p>{% t 'Mobile money is matched when AzamPay confirms it. Bank and office payments are recorded here.' %}</p></div>
+<div class="row"><span class="chip {% if azampay == 'live' %}green{% elif azampay == 'sandbox' %}amber{% else %}red{% endif %}">AzamPay: {{ azampay }}</span><a class="btn" href="{% url 'dashboard:payments_export' %}">{% icon 'download' %}Excel</a></div></div>
+<div class="stats three rise d1">
+  <div class="stat dark"><small>{% t 'Paid this month' %}</small><strong>TSh {{ totals.month|tsh }}</strong></div>
+  <a class="stat glass" href="?state=unmatched"><small>{% t 'Not matched' %}</small><strong class="{% if totals.unmatched %}red{% endif %}">{{ totals.unmatched }}</strong></a>
+  <a class="stat glass" href="?state=pending"><small>{% t 'Waiting for the phone' %}</small><strong>{{ totals.pending }}</strong></a>
+</div>
+<div class="cols">
+<section class="card glass rise d2">
+<form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Reference, shop or phone' %}" style="flex:1;min-width:180px"><select class="input" name="state" style="width:auto"><option value="">{% t 'All' %}</option><option value="paid" {% if state == 'paid' %}selected{% endif %}>{% t 'Matched' %}</option><option value="pending" {% if state == 'pending' %}selected{% endif %}>{% t 'Waiting for the phone' %}</option><option value="unmatched" {% if state == 'unmatched' %}selected{% endif %}>{% t 'Not matched' %}</option><option value="failed" {% if state == 'failed' %}selected{% endif %}>{% t 'Failed' %}</option></select><button class="btn">{% icon 'search' 16 %}</button></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'Shop' %}</th><th class="hide-m">{% t 'Method' %}</th><th class="hide-m">{% t 'Reference' %}</th><th class="num">{% t 'Amount' %}</th><th>{% t 'Status' %}</th></tr></thead><tbody>
+{% for p in page %}<tr><td class="nowrap">{% day p.created_at '%d %b %H:%M' %}</td><td>{% if p.shop %}<a class="link" href="{% url 'dashboard:shop' p.shop_id %}">{{ p.shop.name }}</a>{% else %}<span class="muted">-</span>{% endif %}</td><td class="hide-m">{{ p.get_method_display }}<br><span class="small muted">{{ p.phone }}</span></td><td class="hide-m small">{{ p.reference|default:p.external_id }}</td><td class="num">{{ p.amount|tsh }}</td>
+<td>{% if p.state == 'unmatched' %}<button class="btn sm" data-open="matchdlg" data-payment="{{ p.pk }}" data-label="{{ p.reference }}, TSh {{ p.amount|tsh }}">{% t 'Match' %}</button>{% else %}<span class="chip {% if p.state == 'paid' %}green{% elif p.state == 'pending' %}amber{% else %}red{% endif %}">{{ p.get_state_display|trw:request }}</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% t 'No payments here.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+<form method="post" class="card glass rise d3">{% csrf_token %}<input type="hidden" name="action" value="manual"><h2 style="margin-bottom:4px">{% t 'Record a payment' %}</h2><p class="muted small" style="margin-bottom:12px">{% t 'A bank transfer or cash at the office. The plan moves on at once.' %}</p>
+{% include "partials/form.html" %}<div class="row end"><button class="btn main">{% t 'Record payment' %}</button></div></form>
+</div>
+<dialog id="matchdlg"><form method="post" class="dlg">{% csrf_token %}<input type="hidden" name="action" value="match"><input type="hidden" name="payment" data-fill="payment">
+<h2>{% t 'Match payment' %}</h2><p class="muted" style="margin-bottom:12px" data-fill="label"></p>
+<label class="field"><span>{% t 'Shop number' %}</span><input name="shop" placeholder="LJ-00184" required></label>
+<div class="row end"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn main">{% t 'Match' %}</button></div></form></dialog>
+{% endblock %}

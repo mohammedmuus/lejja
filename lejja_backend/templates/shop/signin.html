@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{% if tab == 'signup' %}{% t 'Open your shop' %}{% else %}{% t 'Sign in' %}{% endif %} | Lejja{% endblock %}
+{% block body %}
+<div class="auth">
+  <section class="pitch">
+    <a href="{% url 'website:home' %}" class="row" style="gap:10px"><span class="plogo">{% logo 40 %}</span><b class="pname">Lejja</b></a>
+    <div>
+      <h1>{% t 'Review and organise your business with confidence.' %}</h1>
+      <p>{% t 'Lejja records every sale, every carton that comes in or goes out, and every shilling spent. On your phone or computer, in Kiswahili or English.' %}</p>
+    </div>
+    {% include "partials/daftari.html" %}
+    <ul>
+      <li>{% t 'Sales, retail and wholesale' %}</li>
+      <li>{% t 'Stock by the piece, carton or kilo' %}</li>
+      <li>{% t 'Expenses and profit, every day' %}</li>
+    </ul>
+  </section>
+  <section class="form">
+    <div class="box rise">
+      <div class="spread" style="margin-bottom:22px"><a href="{% url 'website:home' %}" class="row hide-d" style="gap:8px">{% logo 32 %}<b>Lejja</b></a>{% include "partials/toggles.html" %}</div>
+      <div class="mscene" data-fit>{% include "partials/daftari.html" %}</div>
+      <div class="seg tabs"><a href="{% url 'shopapp:signin' %}" class="{% if tab == 'signin' %}on{% endif %}">{% t 'Sign in' %}</a><a href="{% url 'shopapp:signup' %}" class="{% if tab == 'signup' %}on{% endif %}">{% t 'Open your shop' %}</a></div>
+      <div class="card glass">
+      {% if tab == 'signin' %}
+        <h2>{% t 'Welcome back' %}</h2>
+        <p class="muted" style="margin:4px 0 16px">{% t 'Type the phone number or email you use with Lejja. We send you a 6 digit code.' %}</p>
+        <form method="post">{% csrf_token %}
+          <label class="field"><span>{% t 'Phone number or email' %}</span><input name="target" value="{{ target|default:'' }}" required autocomplete="username" inputmode="email" placeholder="0712 345 678"></label>
+          <button class="btn main" style="width:100%">{% t 'Send me a code' %}</button>
+        </form>
+      {% else %}
+        <h2>{% t 'Open your shop' %}</h2>
+        <p class="muted" style="margin:4px 0 16px">{% t 'Your first days are free. No card needed.' %}</p>
+        <form method="post">{% csrf_token %}
+          <label class="field"><span>{% t 'Your name' %}</span><input name="name" value="{{ form.name|default:'' }}" required maxlength="120" autocomplete="name"></label>
+          <label class="field"><span>{% t 'Shop name' %}</span><input name="shop_name" value="{{ form.shop_name|default:'' }}" required maxlength="120"></label>
+          <label class="field"><span>{% t 'Area' %}</span><input name="area" value="{{ form.area|default:'' }}" maxlength="120" placeholder="Kariakoo, Dar es Salaam"></label>
+          <div class="field"><span>{% t 'You sell' %}</span>
+            <div class="seg">
+              <label><input type="radio" name="sells" value="retail" {% if form.sells == 'retail' %}checked{% endif %}><span>{% t 'Retail' %}</span></label>
+              <label><input type="radio" name="sells" value="wholesale" {% if form.sells == 'wholesale' %}checked{% endif %}><span>{% t 'Wholesale' %}</span></label>
+              <label><input type="radio" name="sells" value="both" {% if form.sells == 'both' %}checked{% endif %}><span>{% t 'Both' %}</span></label>
+            </div></div>
+          <label class="field"><span>{% t 'Phone number or email' %}</span><input name="target" value="{{ form.target|default:'' }}" required autocomplete="username" placeholder="0712 345 678"></label>
+          <button class="btn main" style="width:100%">{% t 'Send me a code' %}</button>
+          <p class="muted small" style="margin-top:12px">{% t 'By opening a shop you accept the' %} <a href="{% url 'website:terms' %}"><b>{% t 'Terms' %}</b></a> {% t 'and the' %} <a href="{% url 'website:privacy' %}"><b>{% t 'Privacy' %}</b></a>.</p>
+        </form>
+      {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

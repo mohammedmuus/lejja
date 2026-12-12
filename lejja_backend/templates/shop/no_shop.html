@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Lejja{% endblock %}
+{% block body %}<div class="auth" style="grid-template-columns:1fr"><section class="form"><div class="box card glass rise">
+<h2>{% t 'You are not in a shop yet' %}</h2>
+<p class="muted" style="margin:6px 0 16px">{% t 'Ask the shop owner to add your phone number in Settings, then sign in again. Or open your own shop.' %}</p>
+<div class="row"><a class="btn main" href="{% url 'shopapp:signup' %}">{% t 'Open your shop' %}</a><a class="btn" href="{% url 'shopapp:signin' %}">{% t 'Sign in' %}</a></div>
+</div></section></div>{% endblock %}

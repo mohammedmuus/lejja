@@ -1,0 +1,35 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Close the day' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Close the day' %}</h1><p>{% day day '%A, %d %B %Y' %}. {% t 'Count the cash in the drawer. Lejja shows any difference.' %}</p></div>
+<form class="row" data-autosubmit><input type="date" class="input" name="day" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" style="width:auto"></form></div>
+<div class="cols">
+<form method="post" class="card glass rise d1" id="closeday" data-expected="{{ figures.expected }}">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+  <h2 style="margin-bottom:8px">{% t 'Count the notes' %}</h2>
+  <div class="list">{% for face in notes %}<div class="item"><span class="grow"><b>{{ face|tsh }}</b></span><input class="input" name="n{{ face }}" data-face="{{ face }}" inputmode="numeric" placeholder="0" style="width:90px" value="{% if done %}{{ done.notes|get:face|default:'' }}{% endif %}"><span class="sub num" style="width:100px">0</span></div>{% endfor %}
+  <div class="item"><span class="grow"><b>{% t 'Coins' %}</b></span><input class="input" name="coins" inputmode="numeric" placeholder="0" style="width:90px" value="{% if done %}{{ done.coins }}{% endif %}"><span style="width:100px"></span></div></div>
+  <div class="grid2" style="margin-top:12px"><label class="field"><span>{% t 'M-Pesa statement total' %}</span><input name="mpesa_statement" inputmode="numeric" value="{% if done and done.mpesa_statement is not None %}{{ done.mpesa_statement }}{% endif %}" placeholder="{{ figures.mpesa|tsh }}"></label>
+  <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="200" value="{% if done %}{{ done.note }}{% endif %}"></label></div>
+  <div class="total"><span>{% t 'Counted cash' %}</span><strong id="counted">0</strong></div>
+  <div class="spread"><span>{% t 'Difference' %}: <b id="diff">0</b></span><button class="btn main">{% icon 'check' %}{% if done %}{% t 'Save the count again' %}{% else %}{% t 'Close the day' %}{% endif %}</button></div>
+</form>
+<section class="card glass rise d2"><h2 style="margin-bottom:8px">{% t 'What the books expect' %}</h2>
+  <div class="list">
+    <div class="item"><span class="grow">{% t 'Day starts with cash of' %}</span><b>{{ figures.opening|tsh }}</b></div>
+    <div class="item"><span class="grow">{% t 'Cash sales' %} ({{ figures.cash_count }})</span><b>{{ figures.cash_sales|tsh }}</b></div>
+    <div class="item"><span class="grow">{% t 'Debts paid in cash' %}</span><b>{{ figures.collected|tsh }}</b></div>
+    <div class="item"><span class="grow">{% t 'Paid out of drawer' %}</span><b>-{{ figures.paid_out|tsh }}</b></div>
+    <div class="item"><span class="grow"><b>{% t 'Expected cash' %}</b></span><b style="font-size:17px">{{ figures.expected|tsh }}</b></div>
+    <div class="item"><span class="grow muted">M-Pesa</span><span>{{ figures.mpesa|tsh }}</span></div>
+    <div class="item"><span class="grow muted">{% t 'Bank' %}</span><span>{{ figures.bank|tsh }}</span></div>
+    <div class="item"><span class="grow muted">{% t 'On credit' %}</span><span>{{ figures.credit|tsh }}</span></div>
+  </div>
+  {% if done %}<div class="note {% if done.difference %}amber{% endif %}" style="margin-top:12px">{% t 'Closed by' %} {{ done.by|default:'' }}, {% day done.closed_at '%H:%M' %}. {% t 'Difference' %} {{ done.difference|tsh }}.</div>{% endif %}
+</section>
+</div>
+<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Closed days' %}</h2>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th class="num hide-m">{% t 'Expected cash' %}</th><th class="num">{% t 'Counted cash' %}</th><th class="num">{% t 'Difference' %}</th><th class="hide-m">{% t 'Closed by' %}</th></tr></thead><tbody>
+{% for c in page %}<tr><td><a class="link" href="?day={{ c.day|date:'Y-m-d' }}">{% day c.day '%a %d %b' %}</a></td><td class="num hide-m">{{ c.expected|tsh }}</td><td class="num">{{ c.counted|tsh }}</td><td class="num">{% if c.difference %}<span class="chip {% if c.difference <= -2000 or c.difference >= 2000 %}red{% else %}amber{% endif %}">{{ c.difference|tsh }}</span>{% else %}<span class="chip green">{% t 'Balanced' %}</span>{% endif %}</td><td class="hide-m">{{ c.by|default:'' }}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty">{% t 'No closed days yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+{% endblock %}

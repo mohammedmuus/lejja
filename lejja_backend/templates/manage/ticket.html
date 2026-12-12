@@ -1,0 +1,15 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{{ ticket.subject }}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'dashboard:support' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{{ ticket.subject }}</h1><p><a href="{% url 'dashboard:shop' ticket.shop_id %}"><b>{{ ticket.shop.name }}</b></a>, {{ ticket.shop.number }}</p></div>
+<span class="chip {% if ticket.state == 'open' %}red{% elif ticket.state == 'waiting' %}amber{% else %}green{% endif %}">{{ ticket.get_state_display|trw:request }}</span></div>
+<div class="cols">
+<section class="card glass rise d1"><div class="list">{% for m in thread %}<div class="item" style="align-items:flex-start"><span class="avatar">{% if m.from_team %}{% logo 22 %}{% else %}{{ m.author.initials|default:'?' }}{% endif %}</span><span class="grow">{{ m.text|linebreaksbr }}<br><span class="small muted">{% if m.from_team %}{% t 'Lejja team' %}, {% endif %}{{ m.author|default:'' }}, {% day m.created_at '%d %b %H:%M' %}</span></span></div>{% endfor %}</div>
+<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="reply"><label class="field"><span>{% t 'Reply' %}</span><textarea name="text" maxlength="3000" required></textarea></label><div class="row end"><button class="btn main">{% icon 'send' %}{% t 'Send reply' %}</button></div></form></section>
+<section class="card glass rise d2"><h2 style="margin-bottom:10px">{% t 'Shop' %}</h2><div class="list">
+<div class="item"><span class="grow muted">{% t 'Owner' %}</span><b>{{ owner.name }}</b></div><div class="item"><span class="grow muted">{% t 'Contact' %}</span><span>{{ owner.contact }}</span></div>
+<div class="item"><span class="grow muted">{% t 'Plan' %}</span><span class="chip">{{ plan.status_label|trw:request }}</span></div><div class="item"><span class="grow muted">{% t 'Assigned to' %}</span><span>{{ ticket.assigned_to|default:'-' }}</span></div></div>
+<form method="post" class="row" style="margin-top:12px">{% csrf_token %}{% if ticket.assigned_to_id != request.user.pk %}<button class="btn sm" name="action" value="mine">{% t 'Take it' %}</button>{% endif %}
+{% if ticket.state != 'solved' %}<button class="btn sm" name="action" value="solved">{% icon 'check' 15 %}{% t 'Solved' %}</button>{% else %}<button class="btn sm" name="action" value="open">{% t 'Open again' %}</button>{% endif %}</form></section>
+</div>
+{% endblock %}

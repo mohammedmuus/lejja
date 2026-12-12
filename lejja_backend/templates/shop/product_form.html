@@ -1,0 +1,41 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% if product %}{% t 'Change product' %}{% else %}{% t 'Add product' %}{% endif %}{% endblock %}
+{% block content %}
+{% with d=data p=product %}
+<div class="top rise"><a class="btn icon" href="{% if p %}{% url 'shopapp:product' p.pk %}{% else %}{% url 'shopapp:stock' %}{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% if p %}{{ p.name }}{% else %}{% t 'Add product' %}{% endif %}</h1><p>{% t 'How you buy it, how you sell it, and the prices.' %}</p></div></div>
+<form method="post" id="productform" class="cols">{% csrf_token %}
+  <section class="card glass rise d1">
+    <div class="grid2">
+      <label class="field"><span>{% t 'Name' %}</span><input name="name" required maxlength="120" value="{% if d %}{{ d.name }}{% elif p %}{{ p.name }}{% endif %}"></label>
+      <label class="field"><span>{% t 'Category' %}</span><input name="category" maxlength="60" list="cats" value="{% if d %}{{ d.category }}{% elif p %}{{ p.category }}{% endif %}"><datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist></label>
+    </div>
+    <div class="field"><span>{% t 'How do you buy and sell it?' %}</span>
+      <div class="seg"><label><input type="radio" name="kind" value="piece" {% if not p or p.kind == 'piece' %}checked{% endif %}><span>{% t 'Single item' %}</span></label><label><input type="radio" name="kind" value="pack" {% if p.kind == 'pack' %}checked{% endif %}><span>{% t 'In packs' %}</span></label><label><input type="radio" name="kind" value="weight" {% if p.kind == 'weight' %}checked{% endif %}><span>{% t 'By weight or volume' %}</span></label></div>
+      <small class="help">{% t '1 carton = 24 bottles. Selling a bottle opens a carton and the rest are tracked as loose.' %}</small></div>
+    <div class="grid3">
+      <label class="field"><span>{% t 'Smallest unit' %}</span><input name="unit_name" maxlength="20" value="{% if d %}{{ d.unit_name }}{% elif p %}{{ p.unit_name }}{% else %}{% t 'piece' %}{% endif %}" placeholder="{% t 'bottle, piece, kg' %}"></label>
+      <label class="field packonly"><span>{% t 'Pack name' %}</span><input name="pack_name" maxlength="20" value="{% if d %}{{ d.pack_name }}{% elif p %}{{ p.pack_name }}{% endif %}" placeholder="{% t 'carton, crate, bag' %}"></label>
+      <label class="field packonly"><span>{% t 'Units in a pack' %}</span><input name="pack_size" inputmode="decimal" value="{% if d %}{{ d.pack_size }}{% elif p %}{{ p.pack_size|qty }}{% else %}1{% endif %}"></label>
+    </div>
+    <div class="label" style="margin:4px 0 8px">{% t 'Prices in TSh' %}</div>
+    <div class="grid3">
+      <label class="field"><span>{% t 'Buying price' %} <span class="packonly">({% t 'per pack' %})</span></span><input name="buy_price" inputmode="numeric" value="{% if d %}{{ d.buy_price }}{% elif p %}{{ p.buy_price }}{% endif %}"></label>
+      <label class="field"><span>{% t 'Retail price per unit' %}</span><input name="retail_price" inputmode="numeric" value="{% if d %}{{ d.retail_price }}{% elif p %}{{ p.retail_price }}{% endif %}"><small class="help">{% t 'Retail profit' %}: <b id="rprofit">-</b></small></label>
+      <label class="field"><span>{% t 'Wholesale price' %} <span class="packonly">({% t 'per pack' %})</span></span><input name="wholesale_price" inputmode="numeric" value="{% if d %}{{ d.wholesale_price }}{% elif p %}{{ p.wholesale_price }}{% endif %}"><small class="help">{% t 'Wholesale profit' %}: <b id="wprofit">-</b></small></label>
+    </div>
+  </section>
+  <section class="card glass rise d2">
+    <label class="check"><input type="checkbox" name="sells_retail" {% if not p or p.sells_retail %}checked{% endif %}><span><b>{% t 'Sold retail' %}</b><small>{% t 'By the unit to walk-in customers' %}</small></span></label>
+    <label class="check"><input type="checkbox" name="sells_wholesale" {% if not p or p.sells_wholesale %}checked{% endif %}><span><b>{% t 'Sold wholesale' %}</b><small>{% t 'By the pack to other shops' %}</small></span></label>
+    {% if p %}<label class="check"><input type="checkbox" name="active" {% if p.active %}checked{% endif %}><span><b>{% t 'Shown on the sell screen' %}</b><small>{% t 'Hide products you no longer sell. Their history stays.' %}</small></span></label>{% endif %}
+    <div class="grid2" style="margin-top:12px">
+      <label class="field"><span>{% t 'Barcode' %}</span><input name="barcode" maxlength="40" value="{% if d %}{{ d.barcode }}{% elif p %}{{ p.barcode }}{% endif %}"></label>
+      <label class="field"><span>{% t 'Alert below' %}</span><input name="alert_level" inputmode="decimal" value="{% if d %}{{ d.alert_level }}{% elif p %}{{ p.alert_level|qty }}{% else %}0{% endif %}"></label>
+    </div>
+    {% if not p %}<div class="label" style="margin:4px 0 8px">{% t 'Stock you have now' %}</div>
+    <div class="grid2"><label class="field packonly"><span>{% t 'Sealed packs' %}</span><input name="sealed" inputmode="numeric" placeholder="0"></label><label class="field"><span>{% t 'Loose units' %}</span><input name="loose" inputmode="decimal" placeholder="0"></label></div>{% endif %}
+    <div class="row end"><button class="btn main">{% icon 'check' %}{% t 'Save product' %}</button></div>
+  </section>
+</form>
+{% endwith %}
+{% endblock %}

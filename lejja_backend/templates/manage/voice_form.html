@@ -1,0 +1,16 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Voice words' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'dashboard:voice' %}{% if kind == 'word' %}?tab=words{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a>
+<div class="grow"><h1>{% if item %}{{ item }}{% elif kind == 'word' %}{% t 'Add words' %}{% else %}{% t 'Add product' %}{% endif %}</h1>
+<p>{% t 'Separate words with commas. Write them the way people say them in the shop.' %}</p></div></div>
+<form method="post" class="card glass rise d1" style="max-width:860px">{% csrf_token %}
+{% include "partials/form.html" %}
+{% if kind == 'product' %}<datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>{% endif %}
+<div class="spread" style="margin-top:8px">
+  <span>{% if item and request.user.is_super_admin %}<button class="btn ghost" form="removeform">{% t 'Remove' %}</button>{% endif %}</span>
+  <button class="btn main">{% icon 'check' %}{% t 'Save' %}</button>
+</div>
+</form>
+{% if item and request.user.is_super_admin %}<form method="post" id="removeform" action="{% url 'dashboard:voice_delete' kind item.pk %}">{% csrf_token %}</form>{% endif %}
+{% endblock %}

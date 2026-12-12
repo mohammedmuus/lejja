@@ -1,0 +1,35 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{{ product.name }}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:stock' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{{ product.name }}</h1><p>{% t 'Stock card' %}. {% t 'Every change, with who made it and the balance after it.' %}</p></div>
+  <div class="row"><a class="btn" href="{% url 'shopapp:product_edit' product.pk %}">{% t 'Change' %}</a></div></div>
+<div class="stats rise d1">
+  <div class="stat dark"><small>{% t 'In stock' %}</small><strong>{{ product.stock_label }}</strong><em>{% if product.packed %}{{ product.units_total|qty }} {{ product.unit_name }}{% endif %}&nbsp;</em></div>
+  <div class="stat glass"><small>{% t 'Retail' %}</small><strong>{{ product.retail_price|tsh }}</strong><em>{% t 'per' %} {{ product.unit_name }}</em></div>
+  <div class="stat glass"><small>{% t 'Wholesale' %}</small><strong>{{ product.wholesale_price|tsh }}</strong><em>{% t 'per' %} {% if product.packed %}{{ product.pack_name }}{% else %}{{ product.unit_name }}{% endif %}</em></div>
+  <div class="stat glass"><small>{% t 'Stock at cost' %}</small><strong>{{ product.stock_value|tsh }}</strong><em>{% if product.low %}<span class="red">{% t 'Running low' %}</span>{% else %}&nbsp;{% endif %}</em></div>
+</div>
+{% if member.is_owner or 'adjust' in member.rights %}
+<div class="cols even">
+  <form method="post" class="card glass rise d2">{% csrf_token %}<input type="hidden" name="action" value="adjust">
+    <h2>{% t 'Change stock' %}</h2><p class="muted small" style="margin:2px 0 12px">{% t 'For a broken bottle or a gift. Use minus to take away.' %}</p>
+    <div class="grid2">{% if product.packed %}<label class="field"><span>{% t 'Packs' %}</span><input name="packs" inputmode="numeric" placeholder="-1"></label>{% endif %}<label class="field"><span>{% t 'Loose units' %}</span><input name="units" inputmode="decimal" placeholder="-2"></label></div>
+    <label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200"></label>
+    <div class="row end"><button class="btn">{% t 'Save change' %}</button></div></form>
+  <form method="post" class="card glass rise d3">{% csrf_token %}<input type="hidden" name="action" value="count">
+    <h2>{% t 'Count the shelf' %}</h2><p class="muted small" style="margin:2px 0 12px">{% t 'Type what you count. Lejja records the difference.' %}</p>
+    <div class="grid2">{% if product.packed %}<label class="field"><span>{% t 'Sealed packs' %}</span><input name="sealed" inputmode="numeric" value="{{ product.sealed }}"></label>{% endif %}<label class="field"><span>{% t 'Loose units' %}</span><input name="loose" inputmode="decimal" value="{{ product.loose|qty }}"></label></div>
+    <div class="row end"><button class="btn">{% t 'Save count' %}</button></div></form>
+</div>{% endif %}
+<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Stock card' %}</h2>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'What' %}</th><th class="num">{% t 'Change' %}</th><th class="num">{% t 'Balance' %}</th><th class="hide-m">{% t 'By' %}</th><th></th></tr></thead><tbody>
+{% for m in page %}<tr class="{% if m.voided %}void{% endif %}"><td class="nowrap">{% day m.created_at '%d %b %H:%M' %}</td><td>{{ m.get_kind_display|trw:request }}{% if m.ref %}, {{ m.ref }}{% endif %}{% if m.reason %}<br><span class="small muted">{{ m.reason|trw:request }}</span>{% endif %}</td>
+<td class="num nowrap">{{ m.change_label }}</td><td class="num nowrap">{{ m.balance_label }}</td><td class="hide-m">{{ m.by|default:'' }}</td>
+<td class="num">{% if member.is_owner and not m.voided and m.kind == 'adjust' or member.is_owner and not m.voided and m.kind == 'count' %}<button class="btn sm" data-open="voidmove" data-move="{{ m.pk }}" data-label="{{ m.get_kind_display|trw:request }} {{ m.change_label }}">{% t 'Void' %}</button>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% t 'No changes yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+<dialog id="voidmove"><form method="post" class="dlg">{% csrf_token %}<input type="hidden" name="action" value="void"><input type="hidden" name="move" data-fill="move">
+<h2>{% t 'Void this record' %}</h2><p class="muted" style="margin-bottom:14px"><span data-fill="label"></span>. {% t 'A reverse line is added. Nothing is deleted.' %}</p>
+<label class="field"><span>{% t 'Reason' %}</span><input name="reason" required minlength="3" maxlength="200"></label>
+<div class="row end"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn red">{% t 'Void' %}</button></div></form></dialog>
+{% endblock %}

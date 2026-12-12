@@ -1,0 +1,20 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Customers and credit' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Customers and credit' %}</h1><p>{% t 'Who owes the shop, how much and for how long.' %}</p></div>
+  {% if member.is_owner or 'credit' in member.rights %}<a class="btn main" href="{% url 'shopapp:customer_new' %}">{% icon 'plus' %}{% t 'Add customer' %}</a>{% endif %}</div>
+<div class="stats three rise d1">
+  <div class="stat dark"><small>{% t 'Owed to the shop' %}</small><strong>TSh {{ owed|tsh }}</strong></div>
+  <a class="stat glass" href="?show=overdue"><small>{% t 'Past their days' %}</small><strong class="{% if overdue %}red{% endif %}">{{ overdue }}</strong></a>
+  <div class="stat glass"><small>{% t 'Customers' %}</small><strong>{{ count }}</strong></div>
+</div>
+<section class="card glass rise d2">
+  <form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Find customer' %}" style="flex:1;min-width:180px"><input type="hidden" name="show" value="{{ show }}">
+  <div class="seg"><a href="?show=owe" class="{% if show == 'owe' %}on{% endif %}">{% t 'Owe' %}</a><a href="?show=overdue" class="{% if show == 'overdue' %}on{% endif %}">{% t 'Overdue' %}</a><a href="?show=all" class="{% if show == 'all' %}on{% endif %}">{% t 'All' %}</a></div></form>
+  <div class="list">{% for row in page %}{% with c=row.0 i=row.1 %}
+    <a class="item" href="{% url 'shopapp:statement' c.pk %}"><span class="avatar">{{ c.initials }}</span><span class="grow"><b>{{ c.name }}</b><br><span class="small muted">{{ c.area|default:'' }}{% if c.limit %} {% t 'Limit' %} {{ c.limit|tsh }}{% endif %}</span></span>
+    <span class="num"><b>{{ i.owed|tsh }}</b><br>{% if i.overdue %}<span class="chip red">{{ i.days }} {% t 'days' %}</span>{% elif i.owed > 0 %}<span class="small muted">{{ i.days }} {% t 'days' %}</span>{% endif %}</span></a>
+  {% endwith %}{% empty %}<div class="empty">{% t 'No customers here.' %}</div>{% endfor %}</div>
+  {% include "partials/pages.html" %}
+</section>
+{% endblock %}

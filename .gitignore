@@ -1,0 +1,38 @@
+# Secrets and local data
+.env
+*.sqlite3
+*.sqlite3-*
+lejja_backend/media/
+lejja_backend/private_media/
+lejja_backend/backups/
+lejja_backend/staticfiles/
+lejja_backend/qa_tests/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Flutter
+lejja_app/.dart_tool/
+lejja_app/build/
+lejja_app/.flutter-plugins
+lejja_app/.flutter-plugins-dependencies
+lejja_app/android/local.properties
+lejja_app/android/key.properties
+lejja_app/android/app/*.jks
+lejja_app/android/.gradle/
+lejja_app/ios/Pods/
+lejja_app/ios/Flutter/Generated.xcconfig
+
+# Editors
+.idea/
+.vscode/
+.DS_Store
+
+# Upload bundles and leftovers
+*.zip
+*.tar
+zia2vzLg

@@ -1,0 +1,14 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Admin settings' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Admin settings' %}</h1><p>{% t 'Prices, codes, keys and switches. Every change goes to the audit log.' %}</p></div></div>
+<div class="seg rise d1" style="margin-bottom:14px">{% for v, l in tabs %}<a href="?tab={{ v }}" class="{% if tab == v %}on{% endif %}">{{ l|trw:request }}</a>{% endfor %}</div>
+<form method="post" class="card glass rise d2" style="max-width:860px">{% csrf_token %}
+{% if locked %}<div class="note amber" style="margin-bottom:12px">{% t 'Only a super admin can change this section.' %}</div>{% endif %}
+{% if tab == 'payments' %}<div class="note" style="margin-bottom:14px">{% t 'Off: no mobile payments. Sandbox: test payments with the AzamPay sandbox keys. Live: real money. Secret boxes are never shown again; leave a box empty to keep what is saved.' %}{% if callback %}<br><br><b>{% t 'Callback link for AzamPay' %}:</b> <code style="word-break:break-all">{{ callback }}</code>{% endif %}</div>{% endif %}
+{% if tab == 'estimates' %}<div class="note" style="margin-bottom:14px">{% t "Estimates is a menu in each shop, under Reports. It reads the shop's own sales, expenses, stock and debts, estimates next month and gives short advice. These numbers decide when each piece of advice appears." %}</div>{% endif %}
+{% if tab == 'sms' %}<div class="note" style="margin-bottom:14px">{% t 'Lejja sends SMS through Twilio, which reaches Tanzanian and international numbers. Paste the account SID and auth token from the Twilio console, choose the sender, then switch SMS to Live.' %}</div>{% endif %}
+<fieldset {% if locked %}disabled{% endif %} style="border:0;padding:0;margin:0">{% include "partials/form.html" %}
+{% if not locked %}<div class="row end" style="margin-top:8px"><button class="btn main">{% icon 'check' %}{% t 'Save' %}</button></div>{% endif %}</fieldset>
+</form>
+{% endblock %}

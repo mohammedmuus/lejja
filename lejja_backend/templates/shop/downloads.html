@@ -1,0 +1,13 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Download' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:reports' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Download reports' %}</h1><p>{% t 'Branded PDF to print or share, or Excel with filters and totals.' %}</p></div></div>
+<form method="get" action="{% url 'shopapp:report_file' %}" class="card glass rise d1" style="max-width:760px">
+  <div class="field"><span>{% t 'Report' %}</span><div class="seg">
+    <label><input type="radio" name="kind" value="summary" checked><span>{% t 'Summary' %}</span></label><label><input type="radio" name="kind" value="retail"><span>{% t 'Retail' %}</span></label><label><input type="radio" name="kind" value="wholesale"><span>{% t 'Wholesale' %}</span></label><label><input type="radio" name="kind" value="combined"><span>{% t 'Combined' %}</span></label></div>
+    <small class="muted">{% t 'The summary covers up to 12 months. Retail, wholesale and combined reports cover up to 1 month, counted from the first date.' %}</small></div>
+  <div class="grid2"><label class="field"><span>{% t 'From' %}</span><input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label><label class="field"><span>{% t 'To' %}</span><input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label></div>
+  <div class="field"><span>{% t 'Language' %}</span><div class="seg"><label><input type="radio" name="lang" value="en" {% if lang == 'en' %}checked{% endif %}><span>English</span></label><label><input type="radio" name="lang" value="sw" {% if lang == 'sw' %}checked{% endif %}><span>Kiswahili</span></label></div></div>
+  <div class="row end"><button class="btn" name="format" value="xlsx">{% icon 'download' %}Excel</button><button class="btn main" name="format" value="pdf">{% icon 'download' %}PDF</button></div>
+</form>
+{% endblock %}

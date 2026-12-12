@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% t 'Enter the code' %} | Lejja{% endblock %}
+{% block body %}
+<div class="auth" style="grid-template-columns:1fr">
+  <section class="form"><div class="box rise">
+    <div class="spread" style="margin-bottom:22px"><a href="{% url 'website:home' %}" class="row" style="gap:8px">{% logo 34 %}<b>Lejja</b></a>{% include "partials/toggles.html" %}</div>
+    <div class="card glass">
+      <h2>{% t 'Enter the code' %}</h2>
+      <p class="muted" style="margin:4px 0 16px">{% if channel == 'sms' %}{% t 'We sent a 6 digit code by SMS to' %}{% else %}{% t 'We sent a 6 digit code by email to' %}{% endif %} <b>{{ shown }}</b>. {% t 'It works for' %} {{ minutes }} {% t 'minutes' %}.</p>
+      <form method="post">{% csrf_token %}
+        <label class="field"><span class="sr">{% t 'Code' %}</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus></label>
+        <button class="btn main" style="width:100%">{% t 'Continue' %}</button>
+      </form>
+      <form method="post" class="spread" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="action" value="resend">
+        <a href="{% url 'shopapp:signin' %}" class="muted small">{% t 'Use another number' %}</a>
+        <button class="btn sm" data-countdown="{{ wait }}">{% t 'Send a new code' %}</button>
+      </form>
+    </div>
+  </div></section>
+</div>
+{% endblock %}

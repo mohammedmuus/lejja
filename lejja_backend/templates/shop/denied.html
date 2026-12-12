@@ -1,0 +1,4 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Not allowed' %}{% endblock %}
+{% block content %}<div class="card glass rise" style="max-width:520px"><h2>{% t 'Only the owner can do this' %}</h2>
+<p class="muted" style="margin:6px 0 14px">{% t 'Ask the shop owner to give you this right in Settings.' %}</p><a class="btn" href="{% url 'shopapp:sell' %}">{% t 'Back to selling' %}</a></div>{% endblock %}

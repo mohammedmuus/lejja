@@ -1,0 +1,25 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{{ customer.name }}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:customers' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{{ customer.name }}</h1><p>{% if customer.phone %}{{ customer.phone|phone }}{% endif %}{% if customer.area %} {{ customer.area }}{% endif %}</p></div>
+  <div class="row"><a class="btn" href="{% url 'shopapp:customer_edit' customer.pk %}">{% t 'Change' %}</a>{% if customer.phone and info.owed > 0 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remind"><button class="btn">{% icon 'send' %}{% t 'Send reminder' %}</button></form>{% endif %}</div></div>
+<div class="stats rise d1">
+  <div class="stat dark"><small>{% t 'Owes' %}</small><strong>TSh {{ info.owed|tsh }}</strong><em>{% if info.overdue %}{{ info.days }} {% t 'days, past the limit' %}{% elif info.owed > 0 %}{{ info.days }} {% t 'days' %}{% else %}{% t 'Nothing owed' %}{% endif %}</em></div>
+  <div class="stat glass"><small>{% t 'Bought on credit' %}</small><strong>{{ bought|tsh }}</strong></div>
+  <div class="stat glass"><small>{% t 'Paid back' %}</small><strong>{{ paid|tsh }}</strong></div>
+  <div class="stat glass"><small>{% t 'Credit limit' %}</small><strong>{% if customer.limit %}{{ customer.limit|tsh }}{% else %}{% t 'None' %}{% endif %}</strong><em>{% if info.over_limit %}<span class="red">{% t 'Over the limit' %}</span>{% else %}{% t 'Within' %} {{ customer.days }} {% t 'days' %}{% endif %}</em></div>
+</div>
+<div class="cols">
+<section class="card glass rise d2"><h2 style="margin-bottom:10px">{% t 'Statement' %}</h2>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'What' %}</th><th class="num">{% t 'Bought' %}</th><th class="num">{% t 'Paid' %}</th><th class="num">{% t 'Balance' %}</th></tr></thead><tbody>
+{% for r in page %}<tr><td class="nowrap">{% day r.when '%d %b %Y' %}</td><td>{{ r.what|trw:request }}</td><td class="num">{% if r.bought %}{{ r.bought|tsh }}{% endif %}</td><td class="num">{% if r.paid %}{{ r.paid|tsh }}{% endif %}</td><td class="num"><b>{{ r.balance|tsh }}</b></td></tr>
+{% empty %}<tr><td colspan="5" class="empty">{% t 'Nothing yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+<form method="post" class="card glass rise d3">{% csrf_token %}<input type="hidden" name="action" value="pay">
+  <h2>{% t 'Record a payment' %}</h2><p class="muted small" style="margin:2px 0 12px">{% t 'Money the customer paid back.' %}</p>
+  <label class="field"><span>{% t 'Amount' %} (TSh)</span><input name="amount" inputmode="numeric" required></label>
+  <div class="field"><span>{% t 'Paid with' %}</span><div class="seg"><label><input type="radio" name="method" value="cash" checked><span>{% t 'Cash' %}</span></label><label><input type="radio" name="method" value="mpesa"><span>M-Pesa</span></label><label><input type="radio" name="method" value="bank"><span>{% t 'Bank' %}</span></label></div></div>
+  <div class="row end"><button class="btn main">{% icon 'check' %}{% t 'Save payment' %}</button></div>
+</form>
+</div>
+{% endblock %}

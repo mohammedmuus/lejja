@@ -1,0 +1,580 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'glass.dart';
+import 'i18n.dart';
+import 'layout.dart';
+import 'theme.dart';
+
+/// The Lejja mark: an L in a rounded square with a small red banknote.
+class LejjaLogo extends StatelessWidget {
+  const LejjaLogo({super.key, this.size = 34, this.inverse = false});
+
+  final double size;
+  final bool inverse;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final box = inverse ? p.pillFg : p.strong;
+    final mark = inverse ? p.pill : p.pillFg;
+    return SizedBox(width: size, height: size, child: CustomPaint(painter: _LogoPainter(box, mark)));
+  }
+}
+
+class _LogoPainter extends CustomPainter {
+  _LogoPainter(this.box, this.mark);
+
+  final Color box, mark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(7 * k)), Paint()..color = box);
+    final stroke = Paint()
+      ..color = mark
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 2.3 * k;
+    canvas.drawPath(Path()
+      ..moveTo(8 * k, 6.2 * k)
+      ..lineTo(8 * k, 16.8 * k)
+      ..lineTo(16.6 * k, 16.8 * k), stroke);
+    final faint = Paint()
+      ..color = mark.withValues(alpha: .5)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.6 * k;
+    canvas.drawLine(Offset(11.6 * k, 10.4 * k), Offset(15.8 * k, 10.4 * k), faint);
+    canvas.drawLine(Offset(11.6 * k, 13.6 * k), Offset(14.8 * k, 13.6 * k), faint);
+    canvas.save();
+    canvas.translate(17.4 * k, 6.6 * k);
+    canvas.rotate(-14 * 3.14159265 / 180);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 4.8 * k, height: 3 * k), Radius.circular(.7 * k)),
+        Paint()..color = Brand.red);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.box != box || old.mark != mark;
+}
+
+/// The page frame: glows behind, a safe area and a scrolling column that
+/// keeps clear of the bottom bar.
+class ScrollPage extends StatelessWidget {
+  const ScrollPage({super.key, required this.children, this.onRefresh, this.bottom = 120, this.controller});
+
+  final List<Widget> children;
+  final Future<void> Function()? onRefresh;
+  final double bottom;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ListView(
+      controller: controller,
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: Layout.page(context, top: 8, bottom: bottom, max: 980),
+      children: children,
+    );
+    return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
+  }
+}
+
+/// A page opened on top of the shell, with a back button.
+class SubPage extends StatelessWidget {
+  const SubPage({super.key, required this.title, required this.children, this.subtitle, this.actions = const [], this.onRefresh});
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+  final List<Widget> actions;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(children: [
+        const Positioned.fill(child: GlassBackdrop()),
+        SafeArea(
+          bottom: false,
+          child: ScrollPage(onRefresh: onRefresh, bottom: 40, children: [
+            Row(children: [
+              IconBox(icon: Icons.arrow_back_ios_new_rounded, label: t('Back'), onTap: () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
+              ...actions,
+            ]),
+            if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(subtitle!, style: Theme.of(context).textTheme.bodySmall)),
+            const SizedBox(height: 14),
+            ...children,
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A small square button with an icon.
+class IconBox extends StatelessWidget {
+  const IconBox({super.key, required this.icon, required this.label, required this.onTap, this.size = 38});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: p.soft,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: SizedBox(width: size, height: size, child: Icon(icon, size: 18, color: p.strong)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The main action. [busy] shows a small spinner and stops a second tap.
+class MainButton extends StatelessWidget {
+  const MainButton({super.key, required this.label, this.onTap, this.icon, this.busy = false, this.red = false, this.expand = true});
+
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final bool busy;
+  final bool red;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final bg = red ? Brand.red : p.pill;
+    final fg = red ? Colors.white : p.pillFg;
+    final enabled = onTap != null && !busy;
+    final button = AnimatedOpacity(
+      duration: const Duration(milliseconds: 300),
+      opacity: enabled ? 1 : .55,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        elevation: 0,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: enabled
+              ? () {
+                  HapticFeedback.selectionClick();
+                  onTap!();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (busy)
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+              else if (icon != null)
+                Icon(icon, size: 18, color: fg),
+              if (busy || icon != null) const SizedBox(width: 8),
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w700, fontSize: 14.5, color: fg))),
+            ]),
+          ),
+        ),
+      ),
+    );
+    return button;
+  }
+}
+
+/// A quiet button on a soft background.
+class SoftButton extends StatelessWidget {
+  const SoftButton({super.key, required this.label, required this.onTap, this.icon});
+
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Material(
+      color: p.soft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 16, color: p.strong), const SizedBox(width: 6)],
+            Text(label, style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w600, fontSize: 13, color: p.strong)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two to five choices in one row. Wraps on narrow screens instead of scrolling sideways.
+class Seg<T> extends StatelessWidget {
+  const Seg({super.key, required this.items, required this.value, required this.onChanged});
+
+  final Map<T, String> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),
+      child: Wrap(spacing: 2, runSpacing: 2, children: [
+        for (final entry in items.entries)
+          GestureDetector(
+            onTap: () => onChanged(entry.key),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: entry.key == value ? p.pill : Colors.transparent, borderRadius: BorderRadius.circular(9)),
+              child: Text(entry.value,
+                  style: TextStyle(fontFamily: 'Jakarta', fontSize: 12.5, fontWeight: FontWeight.w600, color: entry.key == value ? p.pillFg : p.muted)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// A small rounded label.
+class Chip2 extends StatelessWidget {
+  const Chip2(this.text, {super.key, this.tone = Tone.plain, this.onTap, this.on = false});
+
+  final String text;
+  final Tone tone;
+  final VoidCallback? onTap;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final (Color bg, Color fg) = switch (on ? Tone.dark : tone) {
+      Tone.red => (p.redText.withValues(alpha: .12), p.redText),
+      Tone.green => (p.green.withValues(alpha: .13), p.green),
+      Tone.amber => (p.amber.withValues(alpha: .14), p.amber),
+      Tone.dark => (p.pill, p.pillFg),
+      Tone.plain => (p.soft, p.strong),
+    };
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+        child: Text(text, style: TextStyle(fontFamily: 'Jakarta', fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+      ),
+    );
+  }
+}
+
+enum Tone { plain, red, green, amber, dark }
+
+/// A figure card: label, big number and a small line under it.
+class Stat extends StatelessWidget {
+  const Stat({super.key, required this.label, required this.value, this.note = '', this.dark = false, this.valueColor, this.onTap});
+
+  final String label;
+  final String value;
+  final String note;
+  final bool dark;
+  final Color? valueColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final fg = dark ? p.pillFg : p.strong;
+    final sub = dark ? p.pillFg.withValues(alpha: .72) : p.muted;
+    return Glass(
+      dark: dark,
+      radius: 18,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Jakarta', fontSize: 12, fontWeight: FontWeight.w600, color: sub)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: TextStyle(fontFamily: 'Jakarta', fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -.4, color: valueColor ?? fg)),
+        ),
+        if (note.isNotEmpty) Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Jakarta', fontSize: 11.5, color: sub)),
+      ]),
+    );
+  }
+}
+
+/// Two figure cards side by side, then the next two below.
+class StatGrid extends StatelessWidget {
+  const StatGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final per = wide ? 4 : 2;
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i += per) {
+      final slice = children.sublist(i, (i + per).clamp(0, children.length));
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var j = 0; j < per; j++) ...[
+            if (j > 0) const SizedBox(width: 10),
+            Expanded(child: j < slice.length ? slice[j] : const SizedBox.shrink()),
+          ],
+        ]),
+      ));
+    }
+    return Column(children: rows);
+  }
+}
+
+/// A titled glass section.
+class Section extends StatelessWidget {
+  const Section({super.key, required this.title, required this.child, this.action});
+
+  final String title;
+  final Widget child;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Glass(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)), ?action]),
+          const SizedBox(height: 10),
+          child,
+        ]),
+      ),
+    );
+  }
+}
+
+/// A row in a list: a leading box, title, subtitle and a trailing value.
+class Line extends StatelessWidget {
+  const Line({super.key, required this.title, this.subtitle, this.trailing, this.lead, this.onTap, this.strike = false});
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget? lead;
+  final VoidCallback? onTap;
+  final bool strike;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
+        child: Row(children: [
+          if (lead != null) ...[lead!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w600, fontSize: 14, color: strike ? p.muted : p.strong,
+                      decoration: strike ? TextDecoration.lineThrough : null)),
+              if (subtitle != null && subtitle!.isNotEmpty) Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+        ]),
+      ),
+    );
+  }
+}
+
+class Avatar extends StatelessWidget {
+  const Avatar(this.text, {super.key, this.icon});
+
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Container(
+      width: 38,
+      height: 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),
+      child: icon != null
+          ? Icon(icon, size: 18, color: p.strong)
+          : Text(text, style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w700, fontSize: 13, color: p.strong)),
+    );
+  }
+}
+
+String initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).take(2);
+  final out = parts.map((s) => s[0]).join().toUpperCase();
+  return out.isEmpty ? 'L' : out;
+}
+
+/// A labelled text box.
+class Field extends StatelessWidget {
+  const Field({super.key, required this.label, required this.controller, this.hint, this.number = false, this.decimal = false,
+      this.error, this.maxLines = 1, this.phone = false, this.autofocus = false, this.onChanged, this.readOnly = false});
+
+  final String label;
+  final TextEditingController controller;
+  final String? hint;
+  final bool number;
+  final bool decimal;
+  final bool phone;
+  final String? error;
+  final int maxLines;
+  final bool autofocus;
+  final bool readOnly;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          autofocus: autofocus,
+          readOnly: readOnly,
+          maxLines: maxLines,
+          onChanged: onChanged,
+          keyboardType: phone
+              ? TextInputType.phone
+              : number || decimal
+                  ? TextInputType.numberWithOptions(decimal: decimal)
+                  : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+          inputFormatters: number && !decimal ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9,\-]'))] : null,
+          decoration: InputDecoration(hintText: hint, errorText: error),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A switch with a title and a line of help.
+class Toggle extends StatelessWidget {
+  const Toggle({super.key, required this.title, required this.value, required this.onChanged, this.help});
+
+  final String title;
+  final String? help;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w600, fontSize: 14, color: p.strong)),
+            if (help != null) Text(help!, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: p.pill),
+      ]),
+    );
+  }
+}
+
+class Empty extends StatelessWidget {
+  const Empty(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.symmetric(vertical: 22), child: Center(child: Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)));
+}
+
+/// A short message at the bottom of the screen.
+void say(BuildContext context, String message, {bool error = false}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(
+    margin: const EdgeInsets.fromLTRB(14, 0, 14, 96),
+    content: Row(children: [
+      Icon(error ? Icons.error_outline_rounded : Icons.check_circle_rounded, size: 18, color: error ? const Color(0xFFFF8A9B) : const Color(0xFF6FE0A6)),
+      const SizedBox(width: 10),
+      Expanded(child: Text(message)),
+    ]),
+  ));
+}
+
+/// Asks the owner for the reason before a void. Returns the reason, or null.
+Future<String?> askReason(BuildContext context, String what) async {
+  final controller = TextEditingController();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(t('Void this record')),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$what. ${t('It stays in the books as voided, with your reason. Only the owner can do this.')}', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        Field(label: t('Reason'), controller: controller, autofocus: true),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
+        TextButton(
+          onPressed: () => Navigator.pop(context, controller.text.trim()),
+          child: Text(t('Void'), style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700)),
+        ),
+      ],
+    ),
+  );
+  if (reason == null || reason.length < 3) return null;
+  return reason;
+}
+
+/// EN and SW, and light or dark, in one small group.
+class PrefToggles extends StatelessWidget {
+  const PrefToggles({super.key, required this.onLang, required this.onTheme});
+
+  final ValueChanged<String> onLang;
+  final VoidCallback onTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Seg<String>(items: const {'en': 'EN', 'sw': 'SW'}, value: Prefs.lang.value, onChanged: onLang),
+      const SizedBox(width: 6),
+      IconBox(icon: p.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, label: p.dark ? t('Light') : t('Dark'), onTap: onTheme, size: 34),
+    ]);
+  }
+}

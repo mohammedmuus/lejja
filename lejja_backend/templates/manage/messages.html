@@ -1,0 +1,26 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Messages' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Messages' %}</h1><p>{% t 'Every SMS and email Lejja sent. The text of sign in codes is never kept.' %}</p></div></div>
+<div class="stats rise d1">
+  <div class="stat dark"><small>{% t 'SMS balance' %}</small><strong>{{ sms.balance|tsh }}</strong><em>{% t 'SMS' %}: {{ sms.get_mode_display|trw:request }}</em></div>
+  <div class="stat glass"><small>{% t 'Delivered this week' %}</small><strong>{{ week.sent|default:0 }}</strong></div>
+  <a class="stat glass" href="?state=failed"><small>{% t 'Failed this week' %}</small><strong class="{% if week.failed %}red{% endif %}">{{ week.failed|default:0 }}</strong></a>
+  <a class="stat glass" href="?state=off"><small>{% t 'Not sent, SMS is off' %}</small><strong>{{ week.off|default:0 }}</strong></a>
+</div>
+<div class="cols">
+<section class="card glass rise d2">
+<form class="row" style="margin-bottom:12px" data-autosubmit><select class="input" name="kind" style="width:auto"><option value="">{% t 'All kinds' %}</option>{% for v, l in kinds %}<option value="{{ v }}" {% if kind == v %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select>
+<select class="input" name="channel" style="width:auto"><option value="">{% t 'All' %}</option><option value="sms" {% if channel == 'sms' %}selected{% endif %}>SMS</option><option value="email" {% if channel == 'email' %}selected{% endif %}>{% t 'Email' %}</option><option value="app" {% if channel == 'app' %}selected{% endif %}>{% t 'App' %}</option></select>
+<select class="input" name="state" style="width:auto"><option value="">{% t 'Any status' %}</option><option value="sent" {% if state == 'sent' %}selected{% endif %}>{% t 'Delivered' %}</option><option value="failed" {% if state == 'failed' %}selected{% endif %}>{% t 'Failed' %}</option><option value="off" {% if state == 'off' %}selected{% endif %}>{% t 'Not sent, SMS is off' %}</option></select></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Time' %}</th><th>{% t 'Kind' %}</th><th>{% t 'To' %}</th><th class="hide-m">{% t 'Shop' %}</th><th>{% t 'Status' %}</th></tr></thead><tbody>
+{% for m in page %}<tr><td class="nowrap">{% day m.created_at '%d %b %H:%M' %}</td><td>{{ m.get_kind_display|trw:request }}<br><span class="small muted">{{ m.get_channel_display }}</span></td><td class="small">{{ m.to }}</td><td class="hide-m small">{{ m.shop|default:'' }}</td><td><span class="chip {% if m.state == 'sent' %}green{% elif m.state == 'off' %}amber{% else %}red{% endif %}" title="{{ m.detail }}">{{ m.get_state_display|trw:request }}</span>{% if m.retried %} <span class="small muted">{% t 'retried' %}</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty">{% t 'Nothing yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "partials/pages.html" %}</section>
+<div>
+<section class="card glass rise d3"><h2 style="margin-bottom:10px">{% t 'Contact form' %}</h2><div class="list scroll">{% for c in contacts %}<div class="item" style="align-items:flex-start"><span class="grow"><b>{{ c.name }}</b> <span class="small muted">{{ c.phone }}</span><br><span class="small">{{ c.shop }}</span><br>{{ c.message|linebreaksbr }}<br><span class="small muted">{% day c.created_at '%d %b %H:%M' %}</span></span>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="handled"><input type="hidden" name="contact" value="{{ c.pk }}"><button class="btn sm">{% t 'Done' %}</button></form></div>{% empty %}<div class="empty">{% t 'No new messages.' %}</div>{% endfor %}</div></section>
+{% if request.user.is_super_admin %}<form method="post" class="card glass rise">{% csrf_token %}<input type="hidden" name="action" value="test"><h2 style="margin-bottom:10px">{% t 'Send a test SMS' %}</h2>
+<label class="field"><span>{% t 'Phone number' %}</span><input name="phone" inputmode="tel" required></label><div class="row end"><button class="btn">{% icon 'send' %}{% t 'Send' %}</button></div></form>{% endif %}
+</div></div>
+{% endblock %}
