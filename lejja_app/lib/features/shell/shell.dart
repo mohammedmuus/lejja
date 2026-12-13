@@ -10,6 +10,7 @@ import '../credit/credit_screen.dart';
 import '../expense/expense_screen.dart';
 import '../sell/sell_screen.dart';
 import '../settings/settings_screen.dart';
+import '../stock/pick_screen.dart';
 import '../stock/stock_screen.dart';
 import 'more_screen.dart';
 import 'unlock_offer.dart';
@@ -38,7 +39,14 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && SessionScope.read(context).offerUnlock) offerUnlock(context);
+      if (!mounted) return;
+      final session = SessionScope.read(context);
+      if (session.flash != null) {
+        say(context, session.flash!);
+        session.flash = null;
+      }
+      if (session.offerUnlock) offerUnlock(context);
+      offerProductPicker(context);
     });
   }
 

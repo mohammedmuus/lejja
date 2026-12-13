@@ -30,6 +30,9 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   List<Map<String, dynamic>> shops = const [];
   Books? books;
   String? notice;
+
+  /// A one-time line shown once the shop opens, such as after an account deletion was cancelled.
+  String? flash;
   bool unlockOn = false;
   bool pinOn = false;
   bool offerUnlock = false;
@@ -159,6 +162,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     final lang = '${user['lang'] ?? ''}';
     if (lang == 'en' || lang == 'sw') await setLang(lang, tell: false);
     notice = null;
+    flash = data['notice'] is String ? data['notice'] as String : null;
     offerUnlock = !await store.unlockAsked();
     await _openShop();
   }

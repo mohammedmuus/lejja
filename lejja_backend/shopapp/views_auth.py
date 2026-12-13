@@ -6,6 +6,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts import codes
+from accounts.closing import keep
 from accounts.models import User
 from audit.utils import log
 from lejja.i18n import tr
@@ -141,6 +142,8 @@ def _finish(request, user, how, welcome=False):
     request.session.cycle_key()
     login(request, user, backend=BACKEND)
     request.session["mark"] = user.session_mark
+    if keep(user):
+        messages.success(request, tr("Welcome back. Your account will not be deleted.", request.lang))
     if shop:
         request.session["shop"] = shop
     for key in ("code_target", "code_purpose"):
@@ -154,6 +157,24 @@ def _finish(request, user, how, welcome=False):
     if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}) and nxt.startswith("/app/"):
         return redirect(nxt)
     return redirect("shopapp:sell")
+
+
+def account_delete(request):
+    """Confirm, then close the account. Signing in again within the grace days keeps it."""
+    from accounts.closing import GRACE_DAYS, request_delete
+
+    owned = request.user.owned_shops.exclude(state="closing")
+    if request.method == "POST":
+        word = request.POST.get("confirm", "").strip().upper()
+        if word not in ("DELETE", "FUTA"):
+            return render(request, "shop/account_delete.html", {"owned": owned, "days": GRACE_DAYS, "error": True})
+        user = request.user
+        log(request, "deleted", "Shop account", f"Asked to delete the account, erased after {GRACE_DAYS} days", actor=user, platform=False)
+        request_delete(user)
+        logout(request)
+        messages.success(request, tr("Your account is closed. Sign in within 30 days if you change your mind.", request.lang))
+        return redirect("shopapp:signin")
+    return render(request, "shop/account_delete.html", {"owned": owned, "days": GRACE_DAYS})
 
 
 @require_POST

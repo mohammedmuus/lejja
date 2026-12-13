@@ -1,7 +1,7 @@
-/// Words Lejja listens for in a spoken sale, delivery or expense. Made from
-/// the Voice words page in management with `python manage.py voice_words`. The app uses
-/// this copy until it downloads the latest words from the server.
-/// Only the text from the phone's speech recognition is read; no recording is kept.
+// Words Lejja listens for in a spoken sale, delivery or expense. Made from
+// the Voice words page in management with `python manage.py voice_words`. The app uses
+// this copy until it downloads the latest words from the server.
+// Only the text from the phone's speech recognition is read; no recording is kept.
 
 const Map<String, dynamic> voiceWords = {
  "actions": {

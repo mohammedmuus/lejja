@@ -20,4 +20,8 @@
 </section>
 {% if deliveries %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Latest deliveries' %}</h2>
 <div class="list">{% for d in deliveries %}<div class="item"><span class="avatar">{% icon 'box' 17 %}</span><span class="grow"><b>{{ d.label }}</b>{% if d.supplier %}, {{ d.supplier|trw:request }}{% endif %}<br><span class="small muted">{% day d.created_at '%d %b %H:%M' %}, {{ d.by|default:'' }}, {{ d.get_paid_by_display|trw:request }}</span></span><b class="nowrap">{{ d.total|tsh }}</b></div>{% endfor %}</div></section>{% endif %}
+{% if member.is_owner %}<section class="card glass rise" style="margin-top:14px"><h2>{% t 'Have a list in Excel?' %}</h2>
+<p class="muted small" style="margin:4px 0 10px">{% t 'Upload it. Download our template first so the columns match.' %} {% t 'One product per row: name, category, sold as piece, pack or weight, unit, pack name and size, buy, retail and wholesale prices, and the stock you have now. Prices are whole shillings with no commas.' %}</p>
+<div class="row"><a class="btn" href="{% url 'shopapp:products_template' %}">{% icon 'download' %}{% t 'Download template' %}</a>
+<form method="post" action="{% url 'shopapp:products_upload' %}" enctype="multipart/form-data" class="row" style="flex:1;min-width:240px">{% csrf_token %}<input type="file" name="file" accept=".xlsx" required class="input" style="flex:1;min-width:0"><button class="btn main">{% t 'Upload' %}</button></form></div></section>{% endif %}
 {% endblock %}

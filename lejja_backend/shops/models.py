@@ -7,7 +7,7 @@ from django.utils import timezone
 
 SELLS = [("retail", "Retail"), ("wholesale", "Wholesale"), ("both", "Both")]
 PAPER = [("58", "58 mm"), ("80", "80 mm"), ("a4", "A4")]
-SHOP_STATES = [("active", "Active"), ("paused", "Paused")]
+SHOP_STATES = [("active", "Active"), ("paused", "Paused"), ("closing", "Closing")]
 
 
 class Shop(models.Model):
@@ -29,10 +29,11 @@ class Shop(models.Model):
     receipt_name = models.BooleanField(default=True, verbose_name="Shop name at the top")
     sms_receipt = models.BooleanField(default=False)
     lang = models.CharField(max_length=2, default="sw")
-    state = models.CharField(max_length=6, choices=SHOP_STATES, default="active")
+    state = models.CharField(max_length=8, choices=SHOP_STATES, default="active")
     sale_counter = models.PositiveIntegerField(default=0, editable=False)
     delivery_counter = models.PositiveIntegerField(default=0, editable=False)
     count_counter = models.PositiveIntegerField(default=0, editable=False)
+    quote_counter = models.PositiveIntegerField(default=0, editable=False)
     setup_done = models.BooleanField(default=False)
     last_sync_at = models.DateTimeField(null=True, blank=True, help_text="Last time a phone or computer of the shop sent its records")
     created_at = models.DateTimeField(auto_now_add=True)

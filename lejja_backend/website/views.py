@@ -1,11 +1,13 @@
 import json
 import logging
+import re
 import secrets
 
 from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
@@ -50,6 +52,11 @@ def terms(request):
     return render(request, "site/page.html", {"title": "Terms", "body": policies.render(site.terms_text or policies.TERMS, site)})
 
 
+def delete_account(request):
+    """Public page for app stores and people who want to know how deletion works."""
+    return render(request, "site/delete_account.html")
+
+
 @require_POST
 def prefs(request):
     """Language and light or dark. Kept on the account when signed in, and in a cookie for everyone."""
@@ -80,7 +87,7 @@ def robots(request):
 
 def sitemap(request):
     base = settings.SITE_URL
-    urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in ("/", "/privacy/", "/terms/"))
+    urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in ("/", "/privacy/", "/terms/", "/account/delete/"))
     return HttpResponse(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         content_type="application/xml")
 
@@ -154,3 +161,21 @@ def error_500(request):
 
 def csrf_failure(request, reason=""):
     return _error(request, 403, "Please try again", "The page was open for a long time. Go back, refresh the page and try again.")
+
+
+def get_the_app(request):
+    """
+    The link to share for the app. Chat apps get the app card; people go straight to the download,
+    the Play Store or the App Store by their phone, or to the app section of the home page.
+    """
+    from lejja.share import PREVIEW_BOTS, preview_page
+
+    if PREVIEW_BOTS.search(request.headers.get("User-Agent", "")):
+        return HttpResponse(preview_page(request))
+    site = SiteSettings.load()
+    agent = request.headers.get("User-Agent", "")
+    if re.search(r"iPhone|iPad|iPod", agent) and site.appstore_link:
+        return redirect(site.appstore_link)
+    if "Android" in agent and (site.play_link or site.apk_link):
+        return redirect(site.play_link or site.apk_link)
+    return redirect(reverse("website:home") + "#app")

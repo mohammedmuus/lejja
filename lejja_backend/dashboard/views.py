@@ -98,7 +98,7 @@ def shop(request, pk):
     if request.method == "POST":
         action = request.POST.get("action")
         reason = request.POST.get("reason", "").strip()[:200]
-        if action in ("pause", "activate") and request.user.is_super_admin:
+        if action in ("pause", "activate") and request.user.is_super_admin and item.state != "closing":
             if len(reason) < 3:
                 messages.error(request, _t(request, "Write the reason."))
             else:

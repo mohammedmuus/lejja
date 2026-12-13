@@ -2,7 +2,7 @@
 {% block page_title %}{% t 'Sell' %}{% endblock %}
 {% block content %}
 <div class="top rise"><div class="grow"><h1>{% t 'Sell' %}</h1><p>{% day today '%A, %d %B' %}. {% t 'Tap a product to add it to the sale.' %}</p></div>
-  <div class="row"><a class="btn" href="{% url 'shopapp:sales' %}">{% t 'All sales' %}</a><a class="btn" href="{% url 'shopapp:stock_in' %}">{% icon 'plus' %}{% t 'Stock in' %}</a></div></div>
+  <div class="row"><a class="btn" href="{% url 'shopapp:quotations' %}">{% t 'Invoices' %}{% if open_quotes %} <span class="chip dark">{{ open_quotes }}</span>{% endif %}</a><a class="btn" href="{% url 'shopapp:sales' %}">{% t 'All sales' %}</a><a class="btn" href="{% url 'shopapp:stock_in' %}">{% icon 'plus' %}{% t 'Stock in' %}</a></div></div>
 <div class="stats rise d1">
   <div class="stat dark"><small>{% t 'Sales today' %}</small><strong>TSh {{ cards.net|tsh }}</strong><em>{{ cards.count }} {% t 'sales' %}</em></div>
   <div class="stat glass"><small>{% t 'Cash' %}</small><strong>{{ cards.cash|tsh }}</strong><em>M-Pesa {{ cards.mpesa|tsh }}</em></div>
@@ -36,7 +36,13 @@
       {% if can_credit %}<label><input type="radio" name="method" value="credit"><span>{% t 'Credit' %}</span></label>{% endif %}
     </div>
     <div id="customerbox" style="display:none"><label class="field"><span>{% t 'Customer' %}</span><select id="customer"><option value="">{% t 'Choose' %}</option>{% for c in customers %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label></div>
-    <div class="row"><button type="button" class="btn ghost" id="clear">{% t 'Clear' %}</button><button type="button" class="btn main" id="save" style="flex:1" disabled>{% icon 'check' %}{% t 'Save sale' %}</button></div>
+    <div class="row"><button type="button" class="btn ghost" id="clear">{% t 'Clear' %}</button><button type="button" class="btn main" id="save" style="flex:1" disabled>{% icon 'check' %}{% t 'Record sale' %}</button></div>
+    <details class="quotebox" id="quotebox"><summary>{% t 'Customer not paying yet? Make an invoice' %}</summary>
+      <div class="qgrid"><label class="field"><span>{% t 'Customer name' %}</span><input id="qname" maxlength="80" autocomplete="off"></label>
+      <label class="field"><span>{% t 'Phone number' %}</span><input id="qphone" maxlength="20" inputmode="tel" autocomplete="off"></label></div>
+      <button type="button" class="btn" id="quote" disabled data-after="{% url 'shopapp:quotations' %}">{% icon 'download' %}{% t 'Make invoice' %}</button>
+      <p class="small muted" style="margin:6px 0 0">{% t 'An invoice does not take stock. When the customer pays, open it and record the sale.' %}</p>
+    </details>
   </aside>
 </div>
 <section class="card glass rise" style="margin-top:14px">

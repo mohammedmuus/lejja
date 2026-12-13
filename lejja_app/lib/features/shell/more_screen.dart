@@ -9,6 +9,7 @@ import '../close/close_screen.dart';
 import '../credit/statement.dart';
 import '../reports/estimates_screen.dart';
 import '../reports/reports_screen.dart';
+import '../sell/quotations_screen.dart';
 import '../sell/receipt_sheet.dart';
 import '../settings/help_screen.dart';
 import '../settings/plan_screen.dart';
@@ -45,6 +46,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final groups = <(String, List<(String, IconData, Widget)>)>[
       (t('Reports'), [
         if (profit) (t('Reports'), Icons.bar_chart_rounded, const _Pushed(child: ReportsScreen())),
+        (t('Invoices'), Icons.request_quote_outlined, const _Pushed(child: QuotationsScreen())),
         if (profit && session.config['estimates'] != false) (t('Estimates'), Icons.trending_up_rounded, const _Pushed(child: EstimatesScreen())),
         (t('Close the day'), Icons.point_of_sale_outlined, const CloseScreen(page: true)),
       ]),

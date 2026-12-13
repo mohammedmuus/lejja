@@ -37,15 +37,21 @@ class _Centre extends StatelessWidget {
 class StartingScreen extends StatelessWidget {
   const StartingScreen({super.key});
 
+  /// Continues the phone's own splash: the same mark, the same size, the same place,
+  /// so only one start screen is ever seen.
   @override
   Widget build(BuildContext context) {
-    return _Centre(children: [
-      const Center(child: LejjaLogo(size: 64)),
-      const SizedBox(height: 18),
-      Center(child: Text('Lejja', style: Theme.of(context).textTheme.headlineMedium)),
-      const SizedBox(height: 22),
-      Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Pal.of(context).strong))),
-    ]);
+    final p = Pal.of(context);
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: Stack(children: [
+        const Center(child: LejjaLogo(size: 96)),
+        Align(
+          alignment: const Alignment(0, .32),
+          child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: p.muted)),
+        ),
+      ]),
+    );
   }
 }
 

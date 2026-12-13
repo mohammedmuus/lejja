@@ -6,10 +6,12 @@
 <meta name="theme-color" content="{% if theme == 'dark' %}#060B18{% else %}#F4F2EE{% endif %}">
 <meta name="csrf" content="{{ csrf_token }}">
 <title>{% block title %}Lejja{% endblock %}</title>
-<meta name="description" content="{% block description %}{% t 'Review and organise your business with confidence.' %}{% endblock %}">
+<meta name="description" content="{% block description %}{% t 'Review and organise your business with certainty.' %}{% endblock %}">
 <link rel="icon" href="{% static 'img/lejja-mark.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+{% block share %}{% share_meta %}{% endblock %}
 <link rel="preload" href="{% static 'fonts/jakarta-600.woff2' %}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{% static 'css/lejja.css' %}">
+<link rel="stylesheet" href="{% asset 'css/lejja.css' %}">
 {% block head %}{% endblock %}
 </head>
 <body class="{{ theme_class }}" {% block bodyattrs %}{% endblock %}>
@@ -18,6 +20,6 @@
 {% block body %}{% endblock %}
 <script type="application/json" id="words">{{ script_words|safe }}</script>
 {% block scripts %}{% endblock %}
-<script src="{% static 'js/lejja.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+<script src="{% asset 'js/lejja.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 </body>
 </html>

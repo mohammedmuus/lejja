@@ -57,7 +57,6 @@
     root.classList.toggle("open", open);
     document.documentElement.classList.toggle("locked", open);
     $$("[data-fold]").forEach(function (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); });
-    if (open) { var first = $(".side a.on", root) || $(".side a", root); if (first) { setTimeout(function () { first.focus({preventScroll: true}); }, 350); } }
   };
   if (root) {
     var scrim = $("[data-scrim]");
@@ -297,6 +296,7 @@
       $("#total").textContent = money(total - disc);
       $("#count").textContent = count;
       $("#save").disabled = !count;
+      if ($("#quote")) { $("#quote").disabled = !count; }
       var mc = $("#mcart");
       if (mc) { $("#mcount", mc).textContent = count; $("#mtotal", mc).textContent = money(total - disc); mc.className = mc.className.replace(" hidden", "") + (count ? "" : " hidden"); }
       $(".empty", $("#cartbox")).style.display = count ? "none" : "";
@@ -350,9 +350,58 @@
         window.location.href = go;
       });
     });
+    var quoteBtn = $("#quote");
+    if (quoteBtn) {
+      on(quoteBtn, "click", function () {
+        var lines = order.filter(function (id) { return cart[id]; }).map(function (id) { return { product: id, mode: cart[id].mode, qty: String(cart[id].qty), price: cart[id].price }; });
+        var op = { id: uuid(), kind: "quote", data: { lines: lines, channel: channel, name: $("#qname").value, phone: $("#qphone").value,
+          discount: parseInt(($("#discount") || {}).value || "0", 10) || 0, at: new Date().toISOString() } };
+        quoteBtn.disabled = true;
+        window.LJ.save([op], function (body) {
+          if (body.offline) { quoteBtn.disabled = false; return; }
+          cart = {}; order = [];
+          draw();
+          window.location.href = quoteBtn.getAttribute("data-after") + op.id + "/";
+        });
+      });
+    }
     show();
     draw();
   }
+
+  /* First screen picker: one group of products at a time */
+  var picker = $("[data-picker]");
+  if (picker) {
+    var tabs = $$("[data-pick-tab]", picker), panels = $$("[data-pick-panel]", picker);
+    var showGroup = function (i) {
+      tabs.forEach(function (t) { t.classList.toggle("on", t.getAttribute("data-pick-tab") === String(i)); t.setAttribute("aria-selected", t.getAttribute("data-pick-tab") === String(i) ? "true" : "false"); });
+      panels.forEach(function (p) { p.hidden = p.getAttribute("data-pick-panel") !== String(i); });
+    };
+    var counts = function () {
+      panels.forEach(function (p, i) {
+        var n = $$("input:checked", p).length;
+        $("[data-pick-count]", tabs[i]).textContent = n ? String(n) : "";
+      });
+    };
+    $(".picktabs", picker).hidden = false;
+    picker.classList.add("tabbed");
+    tabs.forEach(function (t) { on(t, "click", function () { showGroup(t.getAttribute("data-pick-tab")); }); });
+    on(picker, "change", counts);
+    showGroup(0);
+  }
+
+  /* Quotations and receipts: share the PDF where the phone allows it */
+  $$("[data-share-pdf]").forEach(function (b) {
+    if (!navigator.share) { b.style.display = "none"; return; }
+    on(b, "click", function () {
+      var url = b.getAttribute("data-share-pdf"), name = b.getAttribute("data-name") || "lejja.pdf";
+      fetch(url, { credentials: "same-origin" }).then(function (r) { return r.blob(); }).then(function (blob) {
+        var file = new File([blob], name, { type: "application/pdf" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { return navigator.share({ files: [file], title: name }); }
+        return navigator.share({ title: name, url: window.location.href });
+      }).catch(function () {});
+    });
+  });
 
   /* Stock in: rows of products with packs, loose units and price */
   var deliver = document.getElementById("deliver");

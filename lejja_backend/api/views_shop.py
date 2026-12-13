@@ -20,7 +20,7 @@ from expenses.models import Category, Expense, SavedExpense
 from lejja.validators import validate_image
 from lejja.ratelimit import over_limit
 from reports import excel, figures, pdf, periods
-from sales.models import Sale
+from sales.models import Quotation, Sale
 from shops.models import RIGHTS, ROLE_DEFAULTS, Member
 from shops.phones import is_email, normalise
 from siteconfig.models import PlatformSettings
@@ -58,6 +58,7 @@ def pull(request):
     expenses = Expense.objects.filter(shop=shop).filter(Q(received_at__gt=records_from) | Q(voided_at__gt=records_from)).select_related("category", "by")
     payments = Payment.objects.filter(shop=shop).filter(Q(created_at__gt=records_from) | Q(voided_at__gt=records_from))
     deliveries = Delivery.objects.filter(shop=shop, created_at__gt=records_from).prefetch_related("lines")
+    quotes = Quotation.objects.filter(shop=shop, changed_at__gt=records_from).prefetch_related("lines").select_related("by")
     if not member.may("credit") and not member.is_owner:
         payments = payments.none()
     info = dict((c.pk, i) for c, i in credit.balances(shop))
@@ -76,6 +77,7 @@ def pull(request):
         "expenses": [serial.expense(e) for e in expenses[:1000]],
         "payments": [serial.payment(p) for p in payments[:1000]],
         "deliveries": [serial.delivery(d) for d in deliveries[:300]],
+        "quotations": [serial.quotation(q) for q in quotes[:500]],
         "full": since is None,
     })
 
@@ -199,7 +201,19 @@ def report_estimates(request):
 
 @api_view(["POST"])
 def download_ticket(request):
-    """A single use link the phone opens in the browser for a PDF or Excel report."""
+    """A single use link the phone opens in the browser for a PDF or Excel report, a quotation or a receipt."""
+    kind = text(request, "kind", 10)
+    if kind in ("quote", "receipt"):
+        from sales.models import Quotation, Sale
+
+        model = Quotation if kind == "quote" else Sale
+        item = model.objects.filter(shop=request.shop, pk=request.data.get("id")).first() if _is_uuid(request.data.get("id")) else None
+        if item is None:
+            return fail("It has not reached the server yet. Try again in a moment.", 404, request=request)
+        ticket = DownloadTicket.objects.create(user=request.user, shop=request.shop, params={"kind": kind, "id": str(item.pk), "lang": lang(request)})
+        from django.urls import reverse
+
+        return ok({"url": request.build_absolute_uri(reverse("api:download", args=[ticket.pk]))})
     if not request.member.may("profit"):
         return fail("You may not see profit and reports. Ask the owner.", 403, request=request)
     kind = text(request, "kind", 10)
@@ -226,6 +240,21 @@ def download(request, pk):
         raise Http404()
     DownloadTicket.objects.filter(pk=ticket.pk).update(used_at=timezone.now())
     p = ticket.params
+    if p.get("kind") in ("quote", "receipt"):
+        from sales import pdf as rolls
+        from sales.models import Quotation, Sale
+
+        if p["kind"] == "quote":
+            item = Quotation.objects.select_related("shop", "by").prefetch_related("lines").filter(shop=ticket.shop, pk=p["id"]).first()
+            data, name = (rolls.quote_pdf(item, p["lang"]), rolls.filename("invoice", item.number)) if item else (None, "")
+        else:
+            item = Sale.objects.select_related("shop", "by", "customer").prefetch_related("lines").filter(shop=ticket.shop, pk=p["id"]).first()
+            data, name = (rolls.sale_pdf(item, p["lang"]), rolls.filename("receipt", item.number)) if item else (None, "")
+        if data is None:
+            raise Http404()
+        response = HttpResponse(data, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{name}"'
+        return response
     start, end = parse_date(p["from"]), parse_date(p["to"])
     if p["kind"] == "estimates":
         from reports import estimate_files
@@ -244,6 +273,34 @@ def download(request, pk):
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     log(request, "exported", f"Report: {name}", "From the app", actor=ticket.user, shop=ticket.shop, platform=False)
     return response
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsOwner])
+def starter(request):
+    """The first screen of a new shop: products to pick with one tap, then added without prices."""
+    from stock.starter import groups, product_records
+
+    if request.method == "GET":
+        return ok({"groups": groups(lang(request))})
+    keys = request.data.get("items") if isinstance(request.data.get("items"), list) else []
+    import uuid
+
+    made = 0
+    for record in product_records([str(k) for k in keys], lang(request)):
+        done, _, _ = ops.apply(request.member, {"id": str(uuid.uuid4()), "kind": "product", "data": record})
+        made += 1 if done else 0
+    return ok({"added": made})
+
+
+def _is_uuid(value):
+    import uuid
+
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (TypeError, ValueError, AttributeError):
+        return False
 
 
 @api_view(["POST"])

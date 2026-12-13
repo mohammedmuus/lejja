@@ -110,8 +110,8 @@ class AppTheme {
       fontFamily: 'Jakarta',
       visualDensity: VisualDensity.compact,
       textTheme: TextTheme(
-        headlineMedium: s(26, FontWeight.w800, p.strong, height: 1.15, spacing: -.6),
-        headlineSmall: s(21, FontWeight.w800, p.strong, height: 1.2, spacing: -.4),
+        headlineMedium: s(22, FontWeight.w800, p.strong, height: 1.2, spacing: -.5),
+        headlineSmall: s(19, FontWeight.w800, p.strong, height: 1.2, spacing: -.3),
         titleLarge: s(18, FontWeight.w700, p.strong, spacing: -.3),
         titleMedium: s(15, FontWeight.w700, p.strong),
         titleSmall: s(13.5, FontWeight.w600, p.strong),

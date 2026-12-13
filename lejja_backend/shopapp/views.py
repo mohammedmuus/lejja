@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
 from django.utils.dateparse import parse_date
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from api import ops, serial
@@ -25,7 +26,8 @@ from lejja.i18n import tr
 from lejja.ratelimit import over_limit
 from lejja.validators import validate_image
 from reports import excel, figures, pdf, periods
-from sales.models import Sale
+from sales import pdf as rolls
+from sales.models import Quotation, Sale
 from shops.models import RIGHTS, ROLES, Member
 from shops.phones import display as display_phone, is_email, normalise
 from siteconfig.models import PlatformSettings
@@ -119,6 +121,7 @@ def sell(request):
     return render(request, "shop/sell.html", {
         "products": products, "products_json": json.dumps([serial.product(p) for p in products]), "categories": categories,
         "customers": customers, "recent": recent, "cards": cards, "channel": channel, "today": today, "can_profit": member.may("profit"), "can_credit": member.may("credit"),
+        "open_quotes": Quotation.objects.filter(shop=shop, state="open").count(),
     })
 
 
@@ -132,6 +135,56 @@ def sale_void(request, pk):
 def receipt(request, pk):
     sale = get_object_or_404(Sale.objects.select_related("by", "customer").prefetch_related("lines"), pk=pk, shop=request.shop)
     return render(request, "shop/receipt.html", {"sale": sale})
+
+
+def _pdf(data, name, inline):
+    response = HttpResponse(data, content_type="application/pdf")
+    response["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{name}"'
+    response.private_cache = True
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def receipt_pdf(request, pk):
+    sale = get_object_or_404(Sale.objects.select_related("shop", "by", "customer").prefetch_related("lines"), pk=pk, shop=request.shop)
+    return _pdf(rolls.sale_pdf(sale, request.lang), rolls.filename("receipt", sale.number), request.GET.get("view") == "1")
+
+
+QUOTE_STATES = ("open", "sold", "cancelled")
+
+
+def quotations(request):
+    qs = Quotation.objects.filter(shop=request.shop).select_related("by", "sale")
+    state = request.GET.get("state", "open")
+    if state in QUOTE_STATES:
+        qs = qs.filter(state=state)
+    find = request.GET.get("q", "").strip()[:60]
+    if find:
+        qs = qs.filter(Q(customer_name__icontains=find) | Q(customer_phone__icontains=find) | Q(number__iexact=find if find.isdigit() else -1))
+    return render(request, "shop/quotations.html", {"page": paginate(request, qs, 20), "state": state, "find": find})
+
+
+def quotation(request, pk):
+    q = get_object_or_404(Quotation.objects.select_related("by", "sale").prefetch_related("lines"), pk=pk, shop=request.shop)
+    member = request.member
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "sell" and q.state == "open":
+            method = request.POST.get("method", "cash")
+            data = {"quote": str(q.pk), "method": method if method in ("cash", "mpesa", "bank", "credit") else "cash", "customer": request.POST.get("customer") or None}
+            ok, extra = run(request, "quote_sell", data, "Sale recorded. Stock and profit updated.")
+            if ok and extra.get("sale"):
+                return redirect("shopapp:receipt", extra["sale"])
+        elif action == "cancel" and q.state == "open":
+            run(request, "quote_cancel", {"quote": str(q.pk)}, "Invoice cancelled.")
+        return redirect("shopapp:quotation", q.pk)
+    customers = Customer.objects.filter(shop=request.shop, active=True) if member.may("credit") else Customer.objects.none()
+    return render(request, "shop/quotation.html", {"q": q, "customers": customers, "can_credit": member.may("credit")})
+
+
+def quotation_pdf(request, pk):
+    q = get_object_or_404(Quotation.objects.select_related("shop", "by").prefetch_related("lines"), pk=pk, shop=request.shop)
+    return _pdf(rolls.quote_pdf(q, request.lang), rolls.filename("invoice", q.number), request.GET.get("view") == "1")
 
 
 def sales_list(request):
@@ -588,12 +641,35 @@ def staff(request):
     return redirect("shopapp:settings")
 
 
+def _picker_due(request):
+    shop = request.shop
+    return (request.member.is_owner and not shop.setup_done and not request.session.get("lj_picked")
+            and not Product.objects.filter(shop=shop).exists())
+
+
 def welcome(request):
     shop = request.shop
     if request.method == "POST":
+        action = request.POST.get("action", "")
+        if action in ("pick", "skip"):
+            request.session["lj_picked"] = True
+            if action == "pick" and request.member.is_owner:
+                from stock.starter import product_records
+
+                made = 0
+                for record in product_records(request.POST.getlist("item"), request.lang):
+                    ok, _, _ = ops.apply(request.member, {"id": str(uuid.uuid4()), "kind": "product", "data": record})
+                    made += 1 if ok else 0
+                if made:
+                    messages.success(request, f"{made} {_t(request, 'products added. Set their prices and stock in Stock.')}")
+            return redirect("shopapp:welcome")
         shop.setup_done = True
         shop.save(update_fields=["setup_done"])
         return redirect("shopapp:sell")
+    if _picker_due(request) and request.GET.get("step") != "list":
+        from stock.starter import groups
+
+        return render(request, "shop/welcome_pick.html", {"groups": groups(request.lang)})
     steps = [
         {"done": Product.objects.filter(shop=shop).exists(), "title": "Add your products", "text": "Name, how you buy and sell it, prices and the stock you have now.", "url": "shopapp:product_new"},
         {"done": Member.objects.filter(shop=shop).count() > 1, "title": "Add your staff", "text": "They sign in with their own phone number. You choose what each one may do.", "url": "shopapp:settings"},
@@ -601,6 +677,47 @@ def welcome(request):
         {"done": DayClose.objects.filter(shop=shop).exists(), "title": "Close your first day", "text": "Count the cash in the drawer and Lejja shows any difference.", "url": "shopapp:close"},
     ]
     return render(request, "shop/welcome.html", {"steps": steps, "plan": request.plan})
+
+
+@owner_only
+def products_template(request):
+    from stock.excel_import import template
+
+    response = HttpResponse(template(request.lang), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = 'attachment; filename="lejja-products.xlsx"'
+    return response
+
+
+@owner_only
+@require_POST
+def products_upload(request):
+    """Adds products from the Excel template. Each row goes through the same product record as the phone."""
+    from stock.excel_import import read
+
+    back = request.POST.get("next") or reverse("shopapp:stock")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        back = reverse("shopapp:stock")
+    upload = request.FILES.get("file")
+    if upload is None or not upload.name.lower().endswith(".xlsx") or upload.size > 2 * 1024 * 1024:
+        messages.error(request, _t(request, "Choose an .xlsx file under 2 MB."))
+        return redirect(back)
+    if over_limit(f"upload:{request.shop.pk}", 10, 3600):
+        messages.error(request, _t(request, "Too many attempts. Please wait a few minutes."))
+        return redirect(back)
+    request.session["lj_picked"] = True
+    records, problems = read(upload)
+    made = 0
+    for record in records:
+        ok, _, _ = ops.apply(request.member, {"id": str(uuid.uuid4()), "kind": "product", "data": record})
+        made += 1 if ok else 0
+    if made:
+        messages.success(request, f"{made} {_t(request, 'products added from the file.')}")
+        log(request, "created", "Products from Excel", f"{made} products", shop=request.shop, platform=False)
+    if problems:
+        messages.error(request, f"{_t(request, 'These rows were skipped. Check the numbers:')} {', '.join(problems[:8])}")
+    if not made and not problems:
+        messages.error(request, _t(request, "No products were found in the file."))
+    return redirect(back)
 
 
 def plan(request):

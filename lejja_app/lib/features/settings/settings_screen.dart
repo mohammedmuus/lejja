@@ -80,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(t('They sign in with their phone number or email and a code. Voiding is for the owner only.'), style: Theme.of(sheet).textTheme.bodySmall),
               const SizedBox(height: 12),
               Field(label: t('Name'), controller: name, readOnly: m != null),
-              Field(label: t('Phone number or email'), controller: contact, readOnly: m != null),
+              Field(label: t('Phone number or email'), controller: contact, contact: true, readOnly: m != null),
               Seg<String>(items: {'cashier': t('Cashier'), 'clerk': t('Wholesale clerk'), 'helper': t('Helper')}, value: role, onChanged: (v) => set(() => role = v)),
               const SizedBox(height: 10),
               for (final r in const {'credit': 'Sell on credit', 'profit': 'See profit and reports', 'adjust': 'Adjust stock', 'prices': 'Change prices'}.entries)
@@ -190,7 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Field(label: t('Shop name'), controller: c['name']!),
               Field(label: t('Area'), controller: c['area']!),
               Field(label: t('Phone number'), controller: c['phone']!, phone: true),
-              Field(label: t('Email'), controller: c['email']!),
+              Field(label: t('Email'), controller: c['email']!, contact: true),
               Field(label: t('TIN number'), controller: c['tin']!),
               Field(label: t('Day starts with cash of'), controller: c['opening_cash']!, number: true),
               Text(t('You sell'), style: Theme.of(context).textTheme.labelMedium),
@@ -274,9 +274,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await session.signOut();
               },
             ),
+            const SizedBox(height: 8),
+            SoftButton(label: t('Delete my account'), icon: Icons.delete_outline_rounded, onTap: () => _deleteAccount(context, session)),
           ]),
         ),
       ],
     );
+  }
+
+  /// Closes the account after the person types DELETE. Signing in again within 30 days keeps it.
+  Future<void> _deleteAccount(BuildContext context, Session session) async {
+    final word = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(t('Delete my account')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t('Every sign in ends, on phones and computers.')),
+            const SizedBox(height: 6),
+            Text(t('The shops you own close straight away. After 30 days they are erased, with every sale, product, expense and customer in them.')),
+            const SizedBox(height: 6),
+            Text(t('For 30 days you can change your mind by signing in again.')),
+            const SizedBox(height: 12),
+            TextField(
+              controller: word,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: t('Type DELETE to confirm')),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(t('Delete my account'))),
+        ],
+      ),
+    );
+    final typed = word.text.trim().toUpperCase();
+    word.dispose();
+    if (go != true || !context.mounted) return;
+    if (typed != 'DELETE' && typed != 'FUTA') {
+      say(context, t('Type the word DELETE in capital letters.'), error: true);
+      return;
+    }
+    try {
+      await session.books?.sync();
+      await session.books!.api.post('/account/delete/', body: {'confirm': typed});
+      await session.endLocally(t('Your account is closed. Sign in within 30 days if you change your mind.'));
+    } on ApiError catch (e) {
+      if (context.mounted) say(context, e.offline ? t('Connect to the internet to delete the account.') : e.message, error: true);
+    }
   }
 }

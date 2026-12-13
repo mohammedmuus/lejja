@@ -6,9 +6,11 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 
 from accounts import codes
+from accounts.closing import keep
 from accounts.models import User
 from audit.utils import log
 from billing.services import plan_of
+from lejja.i18n import tr
 from shops.phones import is_email
 from shops.services import memberships, open_shop
 from siteconfig.models import AppControl, EstimateSettings, PlatformSettings, SiteSettings
@@ -100,7 +102,11 @@ def _signed_in(request, user, how):
                                      app_version=request.headers.get("X-App-Version", "")[:20])
     User.objects.filter(pk=user.pk).update(last_login=timezone.now())
     log(request._request, "signed_in", "Shop account", f"App, {how}", actor=user, platform=False)
-    return ok({**pair(session, refresh), "user": person(user), "shops": shops_of(user)})
+    kept = keep(user)
+    out = {**pair(session, refresh), "user": person(user), "shops": shops_of(user)}
+    if kept:
+        out["notice"] = tr("Welcome back. Your account will not be deleted.", lang(request))
+    return ok(out)
 
 
 @api_view(["POST"])
@@ -186,6 +192,19 @@ def shop_open(request):
                      phone=request.user.phone or "", email=request.user.email or "")
     log(request._request, "created", f"Shop: {shop.name}", f"New shop {shop.number}", shop=shop, platform=False)
     return ok({"shops": shops_of(request.user)}, "The shop is ready.", 201, request=request)
+
+
+@api_view(["POST"])
+@signed_in
+def account_delete(request):
+    """Closes the account after the person types DELETE (or FUTA). Signing in within the grace days keeps it."""
+    from accounts.closing import GRACE_DAYS, request_delete
+
+    if text(request, "confirm", 10).upper() not in ("DELETE", "FUTA"):
+        return fail("Type the word DELETE in capital letters.", request=request)
+    log(request._request, "deleted", "Shop account", f"Asked to delete the account, erased after {GRACE_DAYS} days", actor=request.user, platform=False)
+    when = request_delete(request.user)
+    return ok({"delete_after": when.isoformat()})
 
 
 @api_view(["GET"])

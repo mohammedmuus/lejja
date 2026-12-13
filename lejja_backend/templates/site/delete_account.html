@@ -1,0 +1,18 @@
+{% extends "site/base.html" %}
+{% block title %}{% t 'Delete your account' %} | Lejja{% endblock %}
+{% block description %}{% t 'How to delete a Lejja account and what happens to the shop records.' %}{% endblock %}
+{% block content %}<div class="wrap" style="max-width:820px;padding:40px 0"><article class="card glass rise policy">
+<h1 style="margin-bottom:16px">{% t 'Delete your account' %}</h1>
+<h2>{% t 'How to do it' %}</h2>
+<p>{% t 'In the app, open More, then Settings, then Delete my account. On a computer, sign in, open Settings and press Delete my account. You type DELETE to confirm.' %}</p>
+<p>{% t 'If you cannot sign in, write to' %} <a href="mailto:{{ site.email }}">{{ site.email }}</a> {% t 'from the email or phone number on the account, and we will do it for you.' %}</p>
+<h2>{% t 'What happens next' %}</h2>
+<p>{% t 'Every sign in ends and the shops you own close straight away. Staff can no longer open them.' %}</p>
+<p>{% t 'For 30 days you can change your mind by signing in again. Everything comes back as it was.' %}</p>
+<p>{% t 'After 30 days we erase your account, the shops you own and everything recorded in them: products, stock, sales, expenses, customers, staff and receipt photos. Backups that hold them are gone within a further 30 days.' %}</p>
+<p>{% t 'We keep only the payments made for your Lejja plan, without your phone number, because tax law asks us to.' %}</p>
+<h2>{% t 'Staff accounts' %}</h2>
+<p>{% t 'A staff member who deletes their account loses access to the shops they worked in. The records they made stay with the shop.' %}</p>
+<h2>{% t 'Before you delete' %}</h2>
+<p>{% t 'Download your reports from Reports if you want to keep a copy of your books.' %}</p>
+</article></div>{% endblock %}

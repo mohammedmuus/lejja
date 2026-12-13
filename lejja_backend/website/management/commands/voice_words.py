@@ -16,10 +16,10 @@ class Command(BaseCommand):
         dart = root / "lejja_app" / "lib" / "core" / "voice_words.dart"
         text = json.dumps(data, ensure_ascii=False, indent=1).replace("$", "\\$")
         dart.write_text(
-            "/// Words Lejja listens for in a spoken sale, delivery or expense. Made from\n"
-            "/// the Voice words page in management with `python manage.py voice_words`. The app uses\n"
-            "/// this copy until it downloads the latest words from the server.\n"
-            "/// Only the text from the phone's speech recognition is read; no recording is kept.\n\n"
+            "// Words Lejja listens for in a spoken sale, delivery or expense. Made from\n"
+            "// the Voice words page in management with `python manage.py voice_words`. The app uses\n"
+            "// this copy until it downloads the latest words from the server.\n"
+            "// Only the text from the phone's speech recognition is read; no recording is kept.\n\n"
             f"const Map<String, dynamic> voiceWords = {text};\n", encoding="utf-8")
         doc = root / "docs" / "voice-dictionary.md"
         doc.parent.mkdir(exist_ok=True)

@@ -5,8 +5,7 @@
 <section class="hero">
   <div class="rise">
     <div class="sec" style="padding:0"><div class="eyebrow">{% t 'Bookkeeping for retail and wholesale shops' %}</div></div>
-    <h1>{% t 'Review and organise your business with confidence.' %}</h1>
-    <p class="lead">{% t 'Lejja records every sale, every carton that comes in or goes out, and every shilling spent. On your phone or computer, in Kiswahili or English.' %}</p>
+    <h1>{% t 'Review and organise your business with certainty.' %}</h1>
     <div class="row"><a class="btn main" href="{% url 'shopapp:signup' %}" style="height:48px;padding:0 22px">{% t 'Open your shop' %}</a><a class="btn" href="#services" style="height:48px;padding:0 22px">{% t 'See what it does' %}</a></div>
   </div>
   <div class="mock glass rise d2" aria-hidden="true">
@@ -19,36 +18,36 @@
 </section>
 </div>
 <section class="sec" id="about"><div class="wrap">
-  <div class="eyebrow">{% t 'About Lejja' %}</div><h2>{% t 'The shop book, kept for you.' %}</h2>
-  <p class="lead">{% t 'The name comes from leja, the ledger. Lejja is made for shops in Tanzania that sell by the piece, the carton and the kilo, and that sell to walk-in customers and to other shops on the same day.' %}</p>
+  <div class="eyebrow">{% t 'About Lejja' %}</div><h2>{% t 'Daily books for your shop' %}</h2>
+  <p class="lead">{% t 'Lejja records every sale, every delivery of stock and every expense, and keeps track of what customers owe. It suits shops that sell by the piece, the carton or the kilo, to walk-in customers and to other shops. Use it on a phone or a computer, in Kiswahili or English.' %}</p>
   <div class="feat">
-    <div class="card glass" data-reveal><span class="ico">{% icon 'wifi' %}</span><h3>{% t 'Works without internet' %}</h3><p>{% t 'Sales and stock save on the phone or computer first, then back up when the connection returns.' %}</p></div>
-    <div class="card glass" data-reveal><span class="ico">{% icon 'shield' %}</span><h3>{% t 'Nothing is deleted' %}</h3><p>{% t 'Staff cannot remove a sale or an expense. The owner can void one with a reason, and the log keeps it.' %}</p></div>
-    <div class="card glass" data-reveal><span class="ico">{% icon 'reports' %}</span><h3>{% t 'Reports you can read' %}</h3><p>{% t 'Daily, weekly or monthly, in English or Kiswahili, ready to print or open in Excel.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'wifi' %}</span><h3>{% t 'Works without internet' %}</h3><p>{% t 'Sales and stock are saved on the phone first and sent to your account when the connection comes back.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'shield' %}</span><h3>{% t 'Records stay put' %}</h3><p>{% t 'Staff cannot delete a sale or an expense. Only the owner can cancel one, and has to give a reason.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'reports' %}</span><h3>{% t 'Reports' %}</h3><p>{% t 'Daily, weekly or monthly, in English or Kiswahili, as PDF or Excel.' %}</p></div>
   </div>
 </div></section>
 <section class="sec" id="services"><div class="wrap">
-  <div class="eyebrow">{% t 'What Lejja does' %}</div><h2>{% t 'Sales, stock and expenses in one place.' %}</h2>
+  <div class="eyebrow">{% t 'What Lejja does' %}</div><h2>{% t 'Sales, stock and expenses' %}</h2>
   <div class="feat">
-    <div class="card glass" data-reveal><span class="ico">{% icon 'sell' %}</span><h3>{% t 'Sales' %}</h3><p>{% t 'Tap a product to sell it. Retail by the piece or kilo, wholesale by the carton or bag. Cash, M-Pesa and credit are kept apart.' %}</p></div>
-    <div class="card glass" data-reveal><span class="ico">{% icon 'stock' %}</span><h3>{% t 'Stock' %}</h3><p>{% t 'Stock goes in by tap, scan or voice. Opening a carton to sell bottles is counted on its own, so the shelf and the books agree.' %}</p></div>
-    <div class="card glass" data-reveal><span class="ico">{% icon 'expense' %}</span><h3>{% t 'Expenses' %}</h3><p>{% t 'Rent, diesel, transport and wages in one tap from saved items. Each one goes straight into profit and loss.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'sell' %}</span><h3>{% t 'Sales' %}</h3><p>{% t 'Tap a product to sell it, by the piece or kilo, or wholesale by the carton or bag. Give the customer an invoice first if they ask for one. Cash, M-Pesa and credit are counted separately.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'stock' %}</span><h3>{% t 'Stock' %}</h3><p>{% t 'Add stock by tapping, scanning a barcode or saying the item. When you open a carton to sell single bottles, the bottles left are counted, so the shelf matches the books.' %}</p></div>
+    <div class="card glass" data-reveal><span class="ico">{% icon 'expense' %}</span><h3>{% t 'Expenses' %}</h3><p>{% t 'Record rent, fuel, transport and wages with one tap from your saved list. Your profit updates straight away.' %}</p></div>
   </div>
 </div></section>
 <section class="sec" id="price"><div class="wrap">
-  <div class="eyebrow">{% t 'Subscription' %}</div><h2>{% t 'One price, everything included.' %}</h2>
-  <p class="lead">{% t 'Pay month by month for each shop. Add staff, use it on as many phones and computers as you need, and download every report.' %}</p>
+  <div class="eyebrow">{% t 'Price' %}</div><h2>{% t 'One plan for every shop' %}</h2>
+  <p class="lead">{% t 'You pay monthly for each shop. Staff accounts, extra phones and computers, and every report come with it.' %}</p>
   <div class="price">
-    <div class="card glass" data-reveal style="background:var(--pill);color:var(--pill-fg)"><div class="small" style="color:var(--onpill-muted);font-weight:600">{% t 'One plan for every shop' %}</div>
-      <div class="big" style="color:var(--pill-fg)">TSh {{ price|tsh }}</div><div style="color:var(--onpill-muted)">{% t 'a month' %}. {{ trial_days }} {% t 'days free to start.' %}</div>
+    <div class="card glass" data-reveal style="background:var(--pill);color:var(--pill-fg)"><div class="small" style="color:var(--onpill-muted);font-weight:600">{% t 'Each shop' %}</div>
+      <div class="big" style="color:var(--pill-fg)">TSh {{ price|tsh }}</div><div style="color:var(--onpill-muted)">{% t 'a month' %}. {% t 'Try it for' %} {{ trial_days }} {% t 'days before you pay.' %}</div>
       <a class="btn red" href="{% url 'shopapp:signup' %}" style="margin-top:20px">{% t 'Open your shop' %}</a></div>
     <div class="card glass" data-reveal><ul class="ticks" style="margin:0">
-      <li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Daily cash count against the books' %}</li><li>{% t 'Works without internet and backs up when online' %}</li></ul></div>
+      <li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Daily cash count against the books' %}</li><li>{% t 'Keeps working when the internet is off' %}</li></ul></div>
   </div>
 </div></section>
 <section class="sec" id="app"><div class="wrap cols even" style="align-items:center">
-  <div><div class="eyebrow">{% t 'Get the app' %}</div><h2>{% t 'Lejja on the phone at your counter.' %}</h2>
-    <p class="lead">{% t 'Sell, take stock in and record expenses from your phone. It works without internet and backs up when you are online. On a computer, open Lejja in the browser and sign in with the same number.' %}</p>
+  <div><div class="eyebrow">{% t 'Get the app' %}</div><h2>{% t 'The Lejja app' %}</h2>
+    <p class="lead">{% t 'Sell, add stock and record expenses from your phone, with or without internet. On a computer, open Lejja in a browser and sign in with the same phone number or email.' %}</p>
     <div class="stores">
       <a class="store" href="{{ site.play_link|default:'#app' }}" {% if site.play_link %}target="_blank" rel="noopener"{% endif %}>{% icon 'phone' 22 %}<span><small>{% t 'Get it on' %}</small><b>Google Play</b></span></a>
       <a class="store" href="{{ site.appstore_link|default:'#app' }}" {% if site.appstore_link %}target="_blank" rel="noopener"{% endif %}>{% icon 'phone' 22 %}<span><small>{% t 'Download on the' %}</small><b>App Store</b></span></a>
@@ -58,11 +57,11 @@
     <div class="grid2" style="gap:8px">
       <div class="tile"><b>{% t 'Rice' %}</b><small>1 kg</small><strong>3,200</strong></div><div class="tile"><b>{% t 'Sugar' %}</b><small>1 kg</small><strong>3,000</strong></div>
       <div class="tile"><b>{% t 'Soda' %}</b><small>{% t '1 bottle' %}</small><strong>1,000</strong></div><div class="tile"><b>{% t 'Water' %}</b><small>500ml</small><strong>600</strong></div></div>
-    <div class="btn main" style="width:100%;margin-top:12px">{% t 'Cash, done' %}</div></div>
+    <div class="btn main" style="width:100%;margin-top:12px">{% t 'Record sale' %}</div></div>
 </div></section>
 <section class="sec" id="contact"><div class="wrap cols even">
-  <div><div class="eyebrow">{% t 'Contact' %}</div><h2>{% t 'Talk to us before you start.' %}</h2>
-    <p class="lead">{% t 'We can visit your shop, set up your products with you and train your staff.' %}</p>
+  <div><div class="eyebrow">{% t 'Contact' %}</div><h2>{% t 'Talk to us' %}</h2>
+    <p class="lead">{% t 'We can come to your shop, add your products with you and show your staff how to use Lejja.' %}</p>
     <div class="list" style="margin-top:16px">{% if site.phone %}<div class="item">{% icon 'phone' %}<span>{{ site.phone }}</span></div>{% endif %}<div class="item">{% icon 'message' %}<a href="mailto:{{ site.email }}">{{ site.email }}</a></div><div class="item">{% icon 'home' %}<span>{{ site.address }}</span></div></div></div>
   <form method="post" class="card glass" data-reveal>{% csrf_token %}
     {% if sent %}<div class="note" style="margin-bottom:12px"><b>{% t 'Thank you. We will call you back within one working day.' %}</b></div>{% endif %}

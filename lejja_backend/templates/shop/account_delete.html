@@ -1,0 +1,18 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Delete my account' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:settings' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Delete my account' %}</h1></div></div>
+<section class="card glass rise d1" style="max-width:640px">
+  <ul class="ticks" style="margin:0 0 14px">
+    <li>{% t 'Every sign in ends, on phones and computers.' %}</li>
+    {% if owned %}<li>{% t 'These shops close straight away and staff can no longer open them:' %} <b>{% for s in owned %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b></li>{% endif %}
+    <li>{% t 'For 30 days you can change your mind by signing in again.' %}</li>
+    <li>{% t 'After 30 days your account and the shops you own are erased, with every sale, product, expense and customer in them.' %}</li>
+  </ul>
+  <p class="muted small" style="margin-bottom:14px">{% t 'Download your reports first if you want to keep a copy of your books.' %} <a class="link" href="{% url 'shopapp:downloads' %}">{% t 'Reports' %}</a></p>
+  <form method="post">{% csrf_token %}
+    <label class="field"><span>{% t 'Type DELETE to confirm' %}</span><input name="confirm" autocomplete="off" autocapitalize="characters" required>{% if error %}<small class="err">{% t 'Type the word DELETE in capital letters.' %}</small>{% endif %}</label>
+    <div class="row end"><a class="btn ghost" href="{% url 'shopapp:settings' %}">{% t 'Cancel' %}</a><button class="btn red">{% t 'Delete my account' %}</button></div>
+  </form>
+</section>
+{% endblock %}

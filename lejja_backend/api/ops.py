@@ -17,13 +17,13 @@ from credit.models import Customer, KINDS as CUSTOMER_KINDS
 from expenses import services as expenses
 from expenses.models import Category, Expense, SavedExpense
 from sales import services as sales
-from sales.models import Sale
+from sales.models import Quotation, Sale
 from stock import services as stock
 from stock.models import KINDS as PRODUCT_KINDS, Product, StockMove
 
 from .models import SyncOp
 
-KINDS = {"sale", "sale_void", "expense", "expense_void", "delivery", "product", "adjust", "count", "customer", "credit_payment",
+KINDS = {"sale", "sale_void", "quote", "quote_sell", "quote_cancel", "expense", "expense_void", "delivery", "product", "adjust", "count", "customer", "credit_payment",
          "credit_payment_void", "day_close", "saved_expense", "category"}
 
 
@@ -108,6 +108,31 @@ def _sale(member, op_id, data):
     sale = sales.record(shop, member, lines, channel=data.get("channel", "retail"), method=data.get("method", "cash"), customer=customer,
                         discount=_int(data.get("discount")), sale_id=op_id, when=_when(data.get("at")))
     return {"number": sale.number, "total": sale.total}
+
+
+def _quote(member, op_id, data):
+    lines = data.get("lines") if isinstance(data.get("lines"), list) else []
+    q = sales.quote(member.shop, member, lines, channel=data.get("channel", "retail"), name=_text(data, "name", 80), phone=_text(data, "phone", 20),
+                    discount=_int(data.get("discount")), quote_id=op_id, when=_when(data.get("at")))
+    return {"number": q.number, "total": q.total}
+
+
+def _the_quote(member, data):
+    q = Quotation.objects.filter(shop=member.shop, pk=_uuid(data.get("quote"))).first()
+    if q is None:
+        raise OpError("That invoice is not in the shop's books.")
+    return q
+
+
+def _quote_sell(member, op_id, data):
+    """The record id becomes the sale id, so sending it twice makes one sale."""
+    sale = sales.sell_quote(_the_quote(member, data), member, method=data.get("method", "cash"), customer=_customer(member.shop, data.get("customer")),
+                            sale_id=op_id, when=_when(data.get("at")))
+    return {"number": sale.number, "total": sale.total, "sale": str(sale.pk)}
+
+
+def _quote_cancel(member, op_id, data):
+    sales.cancel_quote(_the_quote(member, data), member)
 
 
 def _sale_void(member, op_id, data):
@@ -281,7 +306,7 @@ def _category(member, op_id, data):
 
 
 HANDLERS = {
-    "sale": _sale, "sale_void": _sale_void, "expense": _expense, "expense_void": _expense_void, "delivery": _delivery, "product": _product_save,
+    "sale": _sale, "sale_void": _sale_void, "quote": _quote, "quote_sell": _quote_sell, "quote_cancel": _quote_cancel, "expense": _expense, "expense_void": _expense_void, "delivery": _delivery, "product": _product_save,
     "adjust": _adjust, "count": _count, "customer": _customer_save, "credit_payment": _credit_payment, "credit_payment_void": _credit_payment_void,
     "day_close": _day_close, "saved_expense": _saved_expense, "category": _category,
 }

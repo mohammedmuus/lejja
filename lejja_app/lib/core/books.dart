@@ -37,6 +37,7 @@ class Books extends ChangeNotifier {
   List<Map<String, dynamic>> expenses = [];
   List<Map<String, dynamic>> payments = [];
   List<Map<String, dynamic>> deliveries = [];
+  List<Map<String, dynamic>> quotes = [];
   List<Map<String, dynamic>> refused = [];
   Map<String, dynamic> plan = const {};
 
@@ -83,6 +84,7 @@ class Books extends ChangeNotifier {
     expenses = await db.all('expense');
     payments = await db.all('payment');
     deliveries = await db.all('delivery');
+    quotes = (await db.all('quote'))..sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));
     waiting = await db.waitingCount();
     refused = await db.refused();
     notifyListeners();
@@ -127,6 +129,33 @@ class Books extends ChangeNotifier {
           'total': total - discount, 'cost': cost.round(), 'at': d['at'], 'voided': false, 'lines': lines, 'pending': true,
         });
         if (d['method'] == 'credit') await _owe('${d['customer']}', total - discount);
+      case 'quote':
+        var qtotal = 0;
+        final qlines = <Map<String, dynamic>>[];
+        for (final l in (d['lines'] as List).cast<Map<String, dynamic>>()) {
+          final p = product('${l['product']}');
+          if (p == null) continue;
+          final amount = (toNum(l['qty']) * toNum(l['price'])).round();
+          qtotal += amount;
+          qlines.add({...l, 'name': p['name'], 'amount': amount});
+        }
+        final qdiscount = min(toInt(d['discount']), qtotal);
+        await db.put('quote', {
+          'id': opId, 'number': null, 'channel': d['channel'], 'name': d['name'] ?? '', 'phone': d['phone'] ?? '', 'subtotal': qtotal,
+          'discount': qdiscount, 'total': qtotal - qdiscount, 'state': 'open', 'sale': null, 'at': d['at'], 'lines': qlines, 'pending': true,
+        });
+      case 'quote_sell':
+        final q = await db.one('quote', '${d['quote']}');
+        if (q != null && q['state'] == 'open') {
+          // The same as a sale with the quotation's lines and prices; the record id is the sale id.
+          await _apply(opId, 'sale', {
+            'lines': q['lines'], 'channel': q['channel'], 'method': d['method'], 'customer': d['customer'], 'discount': q['discount'], 'at': d['at'],
+          });
+          await db.put('quote', {...q, 'state': 'sold', 'sale': opId});
+        }
+      case 'quote_cancel':
+        final qc = await db.one('quote', '${d['quote']}');
+        if (qc != null && qc['state'] == 'open') await db.put('quote', {...qc, 'state': 'cancelled'});
       case 'sale_void':
         final s = await db.one('sale', '${d['sale']}');
         if (s != null && s['voided'] != true) {
@@ -310,7 +339,7 @@ class Books extends ChangeNotifier {
     await db.replaceAll('saved', data['saved_expenses'] as List? ?? const []);
     await db.replaceAll('member', data['members'] as List? ?? const []);
     // Server copies replace the phone's own until they are confirmed.
-    for (final kind in ['sale', 'expense', 'delivery']) {
+    for (final kind in ['sale', 'expense', 'delivery', 'quote']) {
       final pending = (await db.all(kind)).where((r) => r['pending'] == true).map((r) => '${r['id']}').toSet();
       final waitingIds = (await db.waiting()).map((o) => '${o['id']}').toSet();
       for (final id in pending.difference(waitingIds)) {
@@ -321,6 +350,7 @@ class Books extends ChangeNotifier {
     await db.putAll('expense', data['expenses'] as List? ?? const []);
     await db.putAll('payment', data['payments'] as List? ?? const []);
     await db.putAll('delivery', data['deliveries'] as List? ?? const []);
+    await db.putAll('quote', data['quotations'] as List? ?? const []);
     if (data['shop'] is Map<String, dynamic>) {
       shop = {...shop, ...data['shop'] as Map<String, dynamic>};
       await db.setMetaJson('shop', shop);

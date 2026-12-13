@@ -122,9 +122,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     PrefToggles(onLang: (l) => session.setLang(l), onTheme: session.toggleTheme),
                   ]),
                   const SizedBox(height: 26),
-                  Text(t('Review and organise your business with confidence.'), style: text.headlineMedium),
-                  const SizedBox(height: 8),
-                  Text(t('Sales, stock and expenses in one place.'), style: text.bodySmall),
+                  Text(t('Review and organise your business with certainty.'), style: text.headlineMedium),
                   const SizedBox(height: 18),
                   if (!_codeStep) ...[const DaftariScene(), const SizedBox(height: 14)] else const SizedBox(height: 2),
                   if (session.notice != null)
@@ -167,7 +165,7 @@ class _SignInScreenState extends State<SignInScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(_tab == 'signin' ? t('Welcome back') : t('Open your shop'), style: text.titleLarge),
       const SizedBox(height: 4),
-      Text(_tab == 'signin' ? t('Type the phone number or email you use with Lejja. We send you a 6 digit code.') : t('Your first days are free. No card needed.'),
+      Text(_tab == 'signin' ? t('Type the phone number or email you use with Lejja. We send you a 6 digit code.') : t('Start with a trial. No card is needed.'),
           style: text.bodySmall),
       const SizedBox(height: 14),
       if (_tab == 'signup') ...[
@@ -182,7 +180,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      Field(label: t('Phone number or email'), controller: _target, phone: true, hint: '0712 345 678', error: _error),
+      Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678', error: _error),
       MainButton(label: t('Send me a code'), icon: Icons.sms_outlined, busy: _busy, onTap: _send),
     ]);
   }

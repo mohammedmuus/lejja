@@ -5,12 +5,13 @@ from lejja.i18n import tr
 SIDE = [
     ("Selling", [("sell", "Sell", "shopapp:sell", None), ("stock", "Stock", "shopapp:stock", None)]),
     ("Money", [("expense", "Expenses", "shopapp:expenses", None), ("credit", "Customers and credit", "shopapp:customers", None)]),
-    ("Reports", [("reports", "Reports", "shopapp:reports", "profit"), ("trend", "Estimates", "shopapp:estimates", "estimates"),
+    ("Reports", [("reports", "Reports", "shopapp:reports", "profit"), ("quote", "Invoices", "shopapp:quotations", None),
+                 ("trend", "Estimates", "shopapp:estimates", "estimates"),
                  ("close", "Close the day", "shopapp:close", None)]),
     ("Configuration", [("settings", "Settings", "shopapp:settings", None)]),
 ]
 AREAS = {"sell": ("/app/sell", "/app/receipt"), "expense": ("/app/expenses",), "stock": ("/app/stock", "/app/products"),
-         "credit": ("/app/customers",), "reports": ("/app/reports",), "trend": ("/app/estimates",), "close": ("/app/close",),
+         "credit": ("/app/customers",), "reports": ("/app/reports",), "quote": ("/app/invoices",), "trend": ("/app/estimates",), "close": ("/app/close",),
          "settings": ("/app/settings", "/app/plan", "/app/help", "/app/staff", "/app/welcome")}
 
 

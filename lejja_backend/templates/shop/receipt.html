@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% t 'Receipt' %} {{ sale.number }}{% endblock %}
 {% block body %}
-<div class="noprint row" style="justify-content:center;padding:16px"><a class="btn" href="{% url 'shopapp:sell' %}">{% icon 'back' %}{% t 'Back' %}</a><button class="btn main" data-print>{% icon 'print' %}{% t 'Print' %}</button></div>
+<div class="noprint row" style="justify-content:center;padding:16px"><a class="btn" href="{% url 'shopapp:sell' %}">{% icon 'back' %}{% t 'Back' %}</a><a class="btn" href="{% url 'shopapp:receipt_pdf' sale.pk %}">{% icon 'download' %}{% t 'Download PDF' %}</a><button type="button" class="btn" data-share-pdf="{% url 'shopapp:receipt_pdf' sale.pk %}" data-name="lejja-receipt-{{ sale.number }}.pdf">{% icon 'share' %}{% t 'Share' %}</button><button class="btn main" data-print>{% icon 'print' %}{% t 'Print' %}</button></div>
 <div class="receipt {% if shop.receipt_paper == '80' %}w80{% elif shop.receipt_paper == 'a4' %}a4{% endif %}">
   {% if shop.receipt_name %}<h3>{{ shop.name }}</h3>{% endif %}
   <div style="text-align:center">{{ shop.area }}{% if shop.phone %}<br>{{ shop.phone }}{% endif %}{% if shop.tin %}<br>TIN {{ shop.tin }}{% endif %}</div><hr>

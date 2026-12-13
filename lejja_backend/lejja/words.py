@@ -446,7 +446,6 @@ SW = {
     'Cash expenses': 'Matumizi ya taslimu',
     'Cash in the drawer, TSh': 'Pesa kwenye droo, TSh',
     'Cash sales, 47 sales': 'Mauzo ya taslimu, mauzo 47',
-    'Cash, done': 'Taslimu, tayari',
     'Cashier': 'Mhudumu wa kaunta',
     'Cashier, retail': 'Mhudumu wa kaunta, rejareja',
     'Category': 'Aina',
@@ -534,7 +533,6 @@ SW = {
     'Details': 'Maelezo',
     'Details and plan only': 'Taarifa na kifurushi tu',
     'Devices signed in': 'Vifaa vilivyoingia',
-    'Diesel, 20 litres': 'Dizeli, lita 20',
     'Difference': 'Tofauti',
     'Done': 'Imekamilika',
     'Done by the till when bottles ran out': 'Imefanywa na mfumo chupa zilipoisha',
@@ -616,7 +614,6 @@ SW = {
     'Full system backup': 'Nakala kamili ya mfumo',
     'Full wholesale section': 'Sehemu kamili ya jumla',
     'Full, all shops': 'Kamili, maduka yote',
-    'Generator diesel': 'Dizeli ya jenereta',
     'Get it on': 'Ipate kwenye',
     'Get the app': 'Pata programu',
     'Good evening, Neema': 'Habari za jioni, Neema',
@@ -676,7 +673,6 @@ SW = {
     'M-Pesa on the statement': 'M-Pesa kwenye taarifa',
     'M-Pesa payment not shown': 'Malipo ya M-Pesa hayaonekani',
     'M-Pesa, Tigo Pesa, Airtel Money, bank': 'M-Pesa, Tigo Pesa, Airtel Money, benki',
-    'Made in Tanzania': 'Imetengenezwa Tanzania',
     'Main': 'Menyu kuu',
     'Maize flour': 'Unga wa mahindi',
     'Maize flour, 25 kg bag': 'Unga wa sembe, mfuko wa kilo 25',
@@ -901,7 +897,6 @@ SW = {
     'Remove one': 'Punguza',
     'Removed': 'Imeondolewa',
     'Rent': 'Kodi ya pango',
-    'Rent, diesel, transport and wages in one tap from saved items. Each one goes straight into profit and loss.': 'Kodi, dizeli, usafiri na mishahara kwa kugusa mara moja kutoka kwenye vilivyohifadhiwa. Kila moja linaingia moja kwa moja kwenye faida na hasara.',
     'Reorder now': 'Agiza sasa',
     'Reply': 'Jibu',
     'Report': 'Ripoti',
@@ -932,7 +927,6 @@ SW = {
     'Retail sales': 'Mauzo ya rejareja',
     'Retail,': 'Rejareja,',
     'Retried once, then marked': 'Imejaribiwa tena mara moja, kisha imewekwa alama',
-    'Review and organise your business with confidence.': 'Rejea na ratibu biashara yako kiuhakika.',
     'Rice': 'Mchele',
     'Rice (Mchele)': 'Mchele',
     'Rice, 25 kg bag': 'Mchele, mfuko wa kilo 25',
@@ -1150,7 +1144,6 @@ SW = {
     'Test restore': 'Jaribio la kurejesha',
     'Thank you. We will call you back within one working day.': 'Asante. Tutakupigia ndani ya siku moja ya kazi.',
     'The combined report covers one month at most, so it stays easy to read.': 'Ripoti kamili inahusu mwezi mmoja tu ili iwe rahisi kusoma.',
-    'The name comes from leja, the ledger. Lejja is made for shops in Tanzania that sell by the piece, the carton and the kilo, and that sell to walk-in customers and to other shops on the same day.': 'Jina linatokana na leja. Lejja imetengenezwa kwa maduka ya Tanzania yanayouza kwa kipande, katoni na kilo, na yanayouza kwa wateja wa papo hapo na kwa maduka mengine siku hiyo hiyo.',
     'The shop book, kept for you.': 'Daftari la duka, linatunzwa kwa ajili yako.',
     'The shop sells': 'Duka linauza',
     'Theme': 'Mwonekano',
@@ -1817,7 +1810,6 @@ SW.update({
     "You may not sell on credit. Ask the owner.": "Huruhusiwi kuuza kwa mkopo. Muulize mmiliki.",
     "You sell": "Unauza",
     "Your account": "Akaunti yako",
-    "Your first days are free. No card needed.": "Siku zako za kwanza ni bure. Hakuna kadi inayohitajika.",
     "Your messages": "Ujumbe wako",
     "Your password is set. Sign in to continue.": "Nenosiri lako limewekwa. Ingia kuendelea.",
     "Your plan has ended, so the shop is read only. Pay for the plan to keep recording sales.": "Kifurushi chako kimeisha, hivyo duka ni la kusoma tu. Lipia kifurushi kuendelea kurekodi mauzo.",
@@ -2045,3 +2037,181 @@ SW["Estimates need internet."] = "Makadirio yanahitaji intaneti."
 SW.update({"Sections": "Sehemu", "Back to top": "Rudi juu", "Working out your estimates": "Tunakokotoa makadirio yako", "Reading your sales": "Tunasoma mauzo yako", "Adding up expenses": "Tunajumlisha matumizi", "Checking stock and debts": "Tunaangalia stoo na madeni", "Drawing the trend": "Tunachora mwenendo", "Writing the advice": "Tunaandika ushauri", "Working it out": "Tunakokotoa"})
 SW.update({"Search": "Tafuta", "Search this site": "Tafuta kwenye tovuti", "Search products, customers, receipts": "Tafuta bidhaa, wateja, risiti", "Nothing found": "Hakuna kilichopatikana", "On this page": "Kwenye ukurasa huu", "Links": "Viungo", "Pages": "Kurasa", "Receipts": "Risiti", "Customers": "Wateja", "Your shop": "Duka lako", "Open the menu": "Fungua menyu", "Bookkeeping for shops": "Hesabu za maduka"})
 SW.update({"Sync": "Sawazisha", "Sync now": "Sawazisha sasa", "Syncing": "Inasawazisha", "Sync done.": "Imesawazishwa.", "Last sync": "Mara ya mwisho", "Everything is saved on the server.": "Kila kitu kimehifadhiwa kwenye seva.", "records waiting to be sent": "rekodi zinasubiri kutumwa", "Offline. Records are kept on this phone.": "Hakuna intaneti. Rekodi zimehifadhiwa kwenye simu hii.", "No internet. Lejja will send the records when the phone is online.": "Hakuna intaneti. Lejja itatuma rekodi simu ikipata intaneti."})
+
+# Landing page wording, December 2026.
+SW.update({
+    "Review and organise your business with certainty.": "Rejea na ratibu biashara yako kiuhakika.",
+    "Daily books for your shop": "Hesabu za kila siku za duka lako",
+    "Lejja records every sale, every delivery of stock and every expense, and keeps track of what customers owe. It suits shops that sell by the piece, the carton or the kilo, to walk-in customers and to other shops. Use it on a phone or a computer, in Kiswahili or English.":
+        "Lejja inarekodi kila mauzo, kila mzigo unaoingia na kila matumizi, na inafuatilia madeni ya wateja. Inafaa maduka yanayouza kwa kipande, katoni au kilo, kwa wateja wa rejareja na kwa maduka mengine. Itumie kwenye simu au kompyuta, kwa Kiswahili au Kiingereza.",
+    "Sales and stock are saved on the phone first and sent to your account when the connection comes back.":
+        "Mauzo na stoo vinahifadhiwa kwenye simu kwanza na kutumwa kwenye akaunti yako intaneti ikirudi.",
+    "Records stay put": "Rekodi hazifutwi",
+    "Staff cannot delete a sale or an expense. Only the owner can cancel one, and has to give a reason.":
+        "Wafanyakazi hawawezi kufuta mauzo wala matumizi. Mmiliki pekee ndiye anaweza kusitisha, na lazima aandike sababu.",
+    "Reports": "Ripoti",
+    "Daily, weekly or monthly, in English or Kiswahili, as PDF or Excel.": "Kwa siku, wiki au mwezi, kwa Kiingereza au Kiswahili, kama PDF au Excel.",
+    "Sales, stock and expenses": "Mauzo, stoo na matumizi",
+    "Tap a product to sell it, by the piece or kilo, or wholesale by the carton or bag. Give the customer an invoice first if they ask for one. Cash, M-Pesa and credit are counted separately.":
+        "Gusa bidhaa kuiuza, kwa kipande au kilo, au jumla kwa katoni au mfuko. Mpe mteja bili kwanza akiihitaji. Taslimu, M-Pesa na mkopo vinahesabiwa kila kimoja peke yake.",
+    "Add stock by tapping, scanning a barcode or saying the item. When you open a carton to sell single bottles, the bottles left are counted, so the shelf matches the books.":
+        "Ongeza stoo kwa kugusa, kuskani barcode au kutaja bidhaa. Ukifungua katoni kuuza chupa moja moja, chupa zilizobaki zinahesabiwa, ili rafu ilingane na hesabu.",
+    "Record rent, fuel, transport and wages with one tap from your saved list. Your profit updates straight away.":
+        "Rekodi kodi, mafuta, usafiri na mishahara kwa kugusa mara moja kutoka kwenye orodha yako. Faida yako inabadilika papo hapo.",
+    "You pay monthly for each shop. Staff accounts, extra phones and computers, and every report come with it.":
+        "Unalipa kila mwezi kwa kila duka. Akaunti za wafanyakazi, simu na kompyuta za ziada, na ripoti zote zimo ndani.",
+    "Each shop": "Kila duka",
+    "Try it for": "Ijaribu kwa siku",
+    "days before you pay.": "kabla ya kulipa.",
+    "Keeps working when the internet is off": "Inaendelea kufanya kazi bila intaneti",
+    "The Lejja app": "Programu ya Lejja",
+    "Sell, add stock and record expenses from your phone, with or without internet. On a computer, open Lejja in a browser and sign in with the same phone number or email.":
+        "Uza, ongeza stoo na rekodi matumizi kutoka kwenye simu yako, ukiwa na intaneti au bila. Kwenye kompyuta, fungua Lejja kwenye kivinjari na uingie kwa namba ya simu au barua pepe ile ile.",
+    "Record sale": "Rekodi mauzo",
+    "Talk to us": "Ongea nasi",
+    "We can come to your shop, add your products with you and show your staff how to use Lejja.":
+        "Tunaweza kuja dukani kwako, kuweka bidhaa zako pamoja nawe na kuwafundisha wafanyakazi wako kutumia Lejja.",
+})
+SW["Start with a trial. No card is needed."] = "Anza na kipindi cha majaribio. Hakuna kadi inayohitajika."
+
+# Deleting an account.
+SW.update({
+    "Delete your account": "Futa akaunti yako",
+    "How to delete a Lejja account and what happens to the shop records.": "Jinsi ya kufuta akaunti ya Lejja na kinachotokea kwa rekodi za duka.",
+    "How to do it": "Jinsi ya kufanya",
+    "In the app, open More, then Settings, then Delete my account. On a computer, sign in, open Settings and press Delete my account. You type DELETE to confirm.":
+        "Kwenye programu, fungua Zaidi, kisha Mipangilio, kisha Futa akaunti yangu. Kwenye kompyuta, ingia, fungua Mipangilio na ubonyeze Futa akaunti yangu. Unaandika FUTA kuthibitisha.",
+    "If you cannot sign in, write to": "Kama huwezi kuingia, andika kwa",
+    "from the email or phone number on the account, and we will do it for you.": "kutoka kwenye barua pepe au namba ya simu ya akaunti, nasi tutakufanyia.",
+    "What happens next": "Kinachofuata",
+    "Every sign in ends and the shops you own close straight away. Staff can no longer open them.":
+        "Kila kuingia kunakoma na maduka unayomiliki yanafungwa papo hapo. Wafanyakazi hawawezi kuyafungua tena.",
+    "For 30 days you can change your mind by signing in again. Everything comes back as it was.":
+        "Kwa siku 30 unaweza kubadili uamuzi kwa kuingia tena. Kila kitu kinarudi kama kilivyokuwa.",
+    "After 30 days we erase your account, the shops you own and everything recorded in them: products, stock, sales, expenses, customers, staff and receipt photos. Backups that hold them are gone within a further 30 days.":
+        "Baada ya siku 30 tunafuta akaunti yako, maduka unayomiliki na kila kilichorekodiwa ndani yake: bidhaa, stoo, mauzo, matumizi, wateja, wafanyakazi na picha za risiti. Nakala za akiba zenye taarifa hizo zinaondoka ndani ya siku 30 zaidi.",
+    "We keep only the payments made for your Lejja plan, without your phone number, because tax law asks us to.":
+        "Tunabaki na malipo ya mpango wako wa Lejja tu, bila namba yako ya simu, kwa sababu sheria ya kodi inatutaka.",
+    "A staff member who deletes their account loses access to the shops they worked in. The records they made stay with the shop.":
+        "Mfanyakazi anayefuta akaunti yake anapoteza ruhusa ya kuingia kwenye maduka aliyofanyia kazi. Rekodi alizoweka zinabaki kwenye duka.",
+    "Before you delete": "Kabla ya kufuta",
+    "Download your reports from Reports if you want to keep a copy of your books.": "Pakua ripoti zako kutoka Ripoti kama unataka kubaki na nakala ya hesabu zako.",
+    "Delete account": "Futa akaunti",
+    "Delete my account": "Futa akaunti yangu",
+    "Every sign in ends, on phones and computers.": "Kila kuingia kunakoma, kwenye simu na kompyuta.",
+    "These shops close straight away and staff can no longer open them:": "Maduka haya yanafungwa papo hapo na wafanyakazi hawawezi kuyafungua tena:",
+    "For 30 days you can change your mind by signing in again.": "Kwa siku 30 unaweza kubadili uamuzi kwa kuingia tena.",
+    "After 30 days your account and the shops you own are erased, with every sale, product, expense and customer in them.":
+        "Baada ya siku 30 akaunti yako na maduka unayomiliki yanafutwa, pamoja na mauzo, bidhaa, matumizi na wateja wote waliomo.",
+    "The shops you own close straight away. After 30 days they are erased, with every sale, product, expense and customer in them.":
+        "Maduka unayomiliki yanafungwa papo hapo. Baada ya siku 30 yanafutwa, pamoja na mauzo, bidhaa, matumizi na wateja wote waliomo.",
+    "Download your reports first if you want to keep a copy of your books.": "Pakua ripoti zako kwanza kama unataka kubaki na nakala ya hesabu zako.",
+    "Type DELETE to confirm": "Andika FUTA kuthibitisha",
+    "Type the word DELETE in capital letters.": "Andika neno FUTA kwa herufi kubwa.",
+    "Your account is closed. Sign in within 30 days if you change your mind.": "Akaunti yako imefungwa. Ingia ndani ya siku 30 ukibadili uamuzi.",
+    "Welcome back. Your account will not be deleted.": "Karibu tena. Akaunti yako haitafutwa.",
+    "Connect to the internet to delete the account.": "Unganisha intaneti ili kufuta akaunti.",
+    "Closing": "Inafungwa",
+})
+
+# Link share cards.
+SW.update({
+    "Lejja: sign in to your shop": "Lejja: ingia kwenye duka lako",
+    "Record sales, stock and expenses on a phone or a computer.": "Rekodi mauzo, stoo na matumizi kwenye simu au kompyuta.",
+    "Lejja management": "Usimamizi wa Lejja",
+    "The Lejja app for Android and iPhone": "Programu ya Lejja kwa Android na iPhone",
+    "Keeps working when the internet is off.": "Inaendelea kufanya kazi intaneti ikikatika.",
+})
+
+# Quotations and receipt PDFs.
+SW.update({
+    "Invoices": "Bili",
+    "QUOTATION": "NUKUU YA BEI",
+    "RECEIPT": "RISITI",
+    "VOIDED": "IMEBATILISHWA",
+    "CANCELLED": "IMEFUTWA",
+    "Cancelled": "Imefutwa",
+    "Subtotal": "Jumla ndogo",
+    "Item": "Bidhaa",
+    "Quantity": "Idadi",
+    "Made by": "Imeandaliwa na",
+    "View": "Tazama",
+    "Share": "Shiriki",
+    "Customer name": "Jina la mteja",
+    "Make invoice": "Andaa bili",
+    "New invoice": "Bili mpya",
+    "Cancel invoice": "Futa bili",
+    "Customer not paying yet? Make an invoice": "Mteja halipi bado? Andaa bili",
+    "An invoice does not take stock. When the customer pays, open it and record the sale.":
+        "Bili haipunguzi stoo. Mteja akilipa, ifungue na urekodi mauzo.",
+    "Customer, for a sale on credit": "Mteja, kwa mauzo ya mkopo",
+    "If the customer will not buy, cancel it. It stays in the list.": "Kama mteja hatanunua, ifute. Inabaki kwenye orodha.",
+    "Kept with Lejja": "Imehifadhiwa na Lejja",
+    "Name, phone or number": "Jina, simu au namba",
+    "No invoices here.": "Hakuna bili hapa.",
+    "Paid. This invoice is now a sale.": "Imelipwa. Bili hii sasa ni mauzo.",
+    "This invoice is now a sale.": "Bili hii sasa ni mauzo.",
+    "Prices may change before you pay.": "Bei zinaweza kubadilika kabla ya kulipa.",
+    "Prices written for customers who have not paid yet. Open one to download it or record the sale.":
+        "Bei zilizoandaliwa kwa wateja ambao hawajalipa bado. Fungua moja kuipakua au kurekodi mauzo.",
+    "Invoice cancelled.": "Bili imefutwa.",
+    "Recording the sale takes the stock and adds it to the books, with the prices on this invoice.":
+        "Kurekodi mauzo kunapunguza stoo na kuyaingiza kwenye hesabu, kwa bei zilizo kwenye bili hii.",
+    "Sale recorded. Stock and profit updated.": "Mauzo yamerekodiwa. Stoo na faida zimesasishwa.",
+    "That invoice is not in the shop's books.": "Bili hiyo haipo kwenye hesabu za duka.",
+    "The customer paid": "Mteja amelipa",
+    "This invoice was cancelled.": "Bili hii ilifutwa.",
+})
+SW["It has not reached the server yet. Try again in a moment."] = "Bado haijafika kwenye seva. Jaribu tena baada ya muda mfupi."
+
+# The document for an unpaid order is called an invoice everywhere (Bili in Kiswahili).
+SW.update({
+    "INVOICE": "BILI",
+    "Invoice": "Bili",
+    "PAID": "IMELIPWA",
+    "Not paid yet": "Haijalipwa bado",
+    "The PDF needs internet. You can still send it on WhatsApp.": "PDF inahitaji intaneti. Bado unaweza kuituma kwa WhatsApp.",
+})
+
+# First screen product picker and Excel upload.
+SW.update({
+    "Tap the products your shop sells. They are added without prices; you set prices and stock after.":
+        "Gusa bidhaa ambazo duka lako linauza. Zinaongezwa bila bei; utaweka bei na stoo baadaye.",
+    "Add these products": "Ongeza bidhaa hizi",
+    "Download template": "Pakua kiolezo",
+    "Skip for now": "Ruka kwa sasa",
+    "One product per row: name, category, sold as piece, pack or weight, unit, pack name and size, buy, retail and wholesale prices, and the stock you have now. Prices are whole shillings with no commas.":
+        "Bidhaa moja kwa kila mstari: jina, kundi, inauzwa kwa kipande, kifurushi au uzito, kipimo, jina na ukubwa wa kifurushi, bei ya kununua, rejareja na jumla, na stoo uliyonayo sasa. Bei ni shilingi kamili bila koma.",
+    "products added. Set their prices and stock in Stock.": "bidhaa zimeongezwa. Weka bei na stoo zake kwenye Stoo.",
+    "products added from the file.": "bidhaa zimeongezwa kutoka kwenye faili.",
+    "Choose an .xlsx file under 2 MB.": "Chagua faili la .xlsx lisilozidi MB 2.",
+    "These rows were skipped. Check the numbers:": "Mistari hii imerukwa. Angalia namba:",
+    "No products were found in the file.": "Hakuna bidhaa zilizopatikana kwenye faili.",
+    "This file could not be read. Save it as .xlsx from Excel and try again.": "Faili hili halisomeki. Lihifadhi kama .xlsx kutoka Excel ujaribu tena.",
+    "How to fill it": "Jinsi ya kujaza",
+    "Column": "Safu",
+    "What to write": "Cha kuandika",
+    "Pack size": "Ukubwa wa kifurushi",
+    "Buy price": "Bei ya kununua",
+    "Retail price": "Bei ya rejareja",
+    "Packs in stock": "Vifurushi vilivyopo",
+    "Units in stock": "Vipande vilivyopo",
+    "Keep the first row as it is. Replace the three grey example rows with your own products.":
+        "Acha mstari wa kwanza kama ulivyo. Badilisha mistari mitatu ya mfano yenye kijivu kwa bidhaa zako.",
+    "Prices are whole shillings with no commas. Up to 1,000 rows.": "Bei ni shilingi kamili bila koma. Hadi mistari 1,000.",
+})
+SW.update({
+    "Rice, Soda 500ml, Bar soap": "Mchele, Soda 500ml, Sabuni ya kipande",
+    "Food, Drinks, Household": "Vyakula, Vinywaji, Mahitaji ya nyumbani",
+    "piece, pack or weight": "piece, pack au weight",
+    "piece, kg, litre, bottle": "kipande, kg, lita, chupa",
+    "carton, crate (packs only)": "katoni, kreti (kwa vifurushi tu)",
+    "Units in one pack": "Vipande ndani ya kifurushi kimoja",
+    "Per pack for packs, else per unit": "Kwa kifurushi kama ni vifurushi, vinginevyo kwa kipande",
+    "Per unit": "Kwa kipande",
+    "Sealed packs now": "Vifurushi vilivyofungwa sasa",
+    "Loose units or kg now": "Vipande au kg vilivyo wazi sasa",
+})
+SW["On a computer, sign in to Lejja and upload it from the first screen or from Stock. Download our template first so the columns match."] = "Kwenye kompyuta, ingia Lejja na uipakie kutoka skrini ya kwanza au Stoo. Pakua kiolezo chetu kwanza ili safu zilingane."
+SW["No internet"] = SW.get("No internet", "Hakuna intaneti")
+SW["These products have no price yet. Set their prices in Stock first."] = "Bidhaa hizi hazina bei bado. Weka bei zake kwenye Stoo kwanza."

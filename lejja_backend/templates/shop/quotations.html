@@ -1,0 +1,19 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Invoices' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Invoices' %}</h1><p>{% t 'Prices written for customers who have not paid yet. Open one to download it or record the sale.' %}</p></div>
+  <a class="btn main" href="{% url 'shopapp:sell' %}">{% icon 'plus' %}{% t 'New invoice' %}</a></div>
+<section class="card glass rise">
+  <form class="row" style="margin-bottom:12px" data-autosubmit>
+    <div class="seg"><a class="{% if state == 'open' %}on{% endif %}" href="?state=open">{% t 'Open' %}</a><a class="{% if state == 'sold' %}on{% endif %}" href="?state=sold">{% t 'Sold' %}</a><a class="{% if state == 'cancelled' %}on{% endif %}" href="?state=cancelled">{% t 'Cancelled' %}</a><a class="{% if state == 'all' %}on{% endif %}" href="?state=all">{% t 'All' %}</a></div>
+    <input type="hidden" name="state" value="{{ state }}"><input type="search" class="input" name="q" value="{{ find }}" placeholder="{% t 'Name, phone or number' %}" style="flex:1;min-width:160px">
+  </form>
+  <div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>{% t 'Date' %}</th><th>{% t 'Customer' %}</th><th class="hide-m">{% t 'Made by' %}</th><th class="num">{% t 'Total' %}</th><th></th></tr></thead><tbody>
+  {% for q in page %}<tr class="{% if q.state == 'cancelled' %}void{% endif %}"><td><a class="link" href="{% url 'shopapp:quotation' q.pk %}">{{ q.number }}</a></td><td class="nowrap">{% day q.created_at '%d %b %H:%M' %}</td>
+    <td>{{ q.customer_name|default:'-' }}{% if q.customer_phone %}<br><span class="small muted">{{ q.customer_phone }}</span>{% endif %}</td><td class="hide-m">{{ q.by|default:'' }}</td><td class="num">{{ q.total|tsh }}</td>
+    <td class="num nowrap"><span class="chip {% if q.state == 'open' %}amber{% elif q.state == 'sold' %}green{% else %}red{% endif %}">{{ q.get_state_display|trw:request }}</span> <a class="btn sm" href="{% url 'shopapp:quotation_pdf' q.pk %}" aria-label="{% t 'Download PDF' %}">{% icon 'download' 15 %}</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'No invoices here.' %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% include "partials/pages.html" %}
+</section>
+{% endblock %}

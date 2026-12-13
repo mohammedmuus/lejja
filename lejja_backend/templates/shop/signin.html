@@ -5,8 +5,7 @@
   <section class="pitch">
     <a href="{% url 'website:home' %}" class="row" style="gap:10px"><span class="plogo">{% logo 40 %}</span><b class="pname">Lejja</b></a>
     <div>
-      <h1>{% t 'Review and organise your business with confidence.' %}</h1>
-      <p>{% t 'Lejja records every sale, every carton that comes in or goes out, and every shilling spent. On your phone or computer, in Kiswahili or English.' %}</p>
+      <h1>{% t 'Review and organise your business with certainty.' %}</h1>
     </div>
     {% include "partials/daftari.html" %}
     <ul>
@@ -30,7 +29,7 @@
         </form>
       {% else %}
         <h2>{% t 'Open your shop' %}</h2>
-        <p class="muted" style="margin:4px 0 16px">{% t 'Your first days are free. No card needed.' %}</p>
+        <p class="muted" style="margin:4px 0 16px">{% t 'Start with a trial. No card is needed.' %}</p>
         <form method="post">{% csrf_token %}
           <label class="field"><span>{% t 'Your name' %}</span><input name="name" value="{{ form.name|default:'' }}" required maxlength="120" autocomplete="name"></label>
           <label class="field"><span>{% t 'Shop name' %}</span><input name="shop_name" value="{{ form.shop_name|default:'' }}" required maxlength="120"></label>

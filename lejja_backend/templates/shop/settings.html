@@ -39,7 +39,8 @@
 <div class="list">{% for m in my_shops %}<form method="post" action="{% url 'shopapp:switch' %}" class="item">{% csrf_token %}<input type="hidden" name="shop" value="{{ m.shop_id }}"><span class="grow"><b>{{ m.shop.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}</span></span>{% if m.shop_id == shop.pk %}<span class="chip dark">{% t 'Open' %}</span>{% else %}<button class="btn sm">{% t 'Open' %}</button>{% endif %}</form>{% endfor %}</div></section>{% endif %}
 <section class="card glass rise"><h2 style="margin-bottom:8px">{% t 'Your account' %}</h2>
 <p class="muted small" style="margin-bottom:12px">{{ request.user.name }}, {{ request.user.contact }}</p>
-<form method="post" action="{% url 'shopapp:signout' %}">{% csrf_token %}<button class="btn">{% icon 'out' %}{% t 'Sign out' %}</button></form></section>
+<div class="row"><form method="post" action="{% url 'shopapp:signout' %}">{% csrf_token %}<button class="btn">{% icon 'out' %}{% t 'Sign out' %}</button></form>
+<a class="btn ghost" href="{% url 'shopapp:account_delete' %}">{% t 'Delete my account' %}</a></div></section>
 </div>
 </div>
 {% if member.is_owner %}<dialog id="staffdlg"><form method="post" action="{% url 'shopapp:staff' %}" class="dlg">{% csrf_token %}<input type="hidden" name="id" data-fill="id">

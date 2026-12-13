@@ -105,7 +105,7 @@ class _CloseScreenState extends State<CloseScreen> {
                   'mpesa_statement': _mpesa.text.trim().isEmpty ? null : toInt(_mpesa.text),
                   'note': _note.text.trim(),
                 });
-                if (!mounted) return;
+                if (!mounted || !context.mounted) return;
                 setState(() => _busy = false);
                 say(context, t('The day is closed.'));
               },

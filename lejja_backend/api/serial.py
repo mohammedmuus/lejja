@@ -67,6 +67,15 @@ def sale(s):
     }
 
 
+def quotation(q):
+    return {
+        "id": str(q.pk), "number": q.number, "channel": q.channel, "name": q.customer_name, "phone": q.customer_phone, "subtotal": q.subtotal,
+        "discount": q.discount, "total": q.total, "state": q.state, "sale": str(q.sale_id) if q.sale_id else None, "by": str(q.by) if q.by_id else "",
+        "at": when(q.created_at),
+        "lines": [{"product": str(l.product_id), "name": l.name, "mode": l.mode, "qty": str(l.qty), "price": l.price, "amount": l.amount} for l in q.lines.all()],
+    }
+
+
 def expense(e):
     return {"id": str(e.pk), "category": e.category_id, "category_name": e.category.name, "amount": e.amount, "paid_from": e.paid_from, "note": e.note,
             "has_receipt": bool(e.receipt), "by": str(e.by) if e.by_id else "", "at": when(e.created_at), "voided": bool(e.voided_at)}

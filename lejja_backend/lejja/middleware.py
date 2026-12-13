@@ -69,6 +69,30 @@ class LanguageMiddleware:
         return self.get_response(request)
 
 
+class LinkPreviewMiddleware:
+    """
+    Chat and social preview bots get a small card page for areas behind a sign in,
+    so a pasted shop or management link still shows the Lejja picture and title.
+    Nothing private is in it.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.http import HttpResponse
+
+        from .share import PREVIEW_BOTS, preview_page
+
+        if request.method in ("GET", "HEAD") and request.path.startswith((f"/{settings.MANAGEMENT_PATH}/", "/app/")) \
+                and PREVIEW_BOTS.search(request.headers.get("User-Agent", "")):
+            response = HttpResponse(preview_page(request), content_type="text/html; charset=utf-8")
+            response.private_cache = True
+            response["Cache-Control"] = "public, max-age=3600"
+            return response
+        return self.get_response(request)
+
+
 class PrivatePathMiddleware:
     """Keeps private areas out of search engines and out of browser caches."""
 

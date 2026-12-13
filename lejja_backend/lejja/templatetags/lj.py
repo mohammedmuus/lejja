@@ -80,6 +80,8 @@ ICONS = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "search": '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     "download": '<path d="M12 4v11M7 10.5l5 5 5-5M4 19.5h16"/>',
+    "quote": '<path d="M7 3.5h7.5L18.5 7.5v13H7z"/><path d="M14.5 3.5v4h4M10 11h5.5M10 14.5h5.5M10 18h3"/>',
+    "share": '<circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.6-4M8.7 13.2l6.6 4"/>',
     "print": '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
     "moon": '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -103,6 +105,39 @@ def icon(name, size=18):
     path = ICONS.get(name, "")
     return mark_safe(f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
                      f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>')
+
+
+_VERSIONS = {}
+
+
+@register.simple_tag
+def asset(path):
+    """A static file address that changes when the file changes, so browsers fetch the new copy after an update."""
+    from django.contrib.staticfiles import finders
+    from django.templatetags.static import static
+
+    if path not in _VERSIONS:
+        import hashlib
+
+        found = finders.find(path)
+        try:
+            with open(found, "rb") as handle:
+                _VERSIONS[path] = hashlib.sha256(handle.read()).hexdigest()[:10]
+        except (TypeError, OSError):
+            _VERSIONS[path] = ""
+    version = _VERSIONS[path]
+    return f"{static(path)}?v={version}" if version else static(path)
+
+
+@register.simple_tag(takes_context=True)
+def share_meta(context, kind=None):
+    """Open Graph and X tags so pasted links show the Lejja card."""
+    from django.utils.safestring import mark_safe
+
+    from lejja.share import meta
+
+    request = context.get("request")
+    return mark_safe(meta(request, kind)) if request is not None else ""
 
 
 @register.simple_tag

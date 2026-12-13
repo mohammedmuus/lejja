@@ -444,7 +444,7 @@ String initials(String name) {
 /// A labelled text box.
 class Field extends StatelessWidget {
   const Field({super.key, required this.label, required this.controller, this.hint, this.number = false, this.decimal = false,
-      this.error, this.maxLines = 1, this.phone = false, this.autofocus = false, this.onChanged, this.readOnly = false});
+      this.error, this.maxLines = 1, this.phone = false, this.contact = false, this.autofocus = false, this.onChanged, this.readOnly = false});
 
   final String label;
   final TextEditingController controller;
@@ -452,6 +452,9 @@ class Field extends StatelessWidget {
   final bool number;
   final bool decimal;
   final bool phone;
+
+  /// A phone number or an email: the full keyboard with @ and digits.
+  final bool contact;
   final String? error;
   final int maxLines;
   final bool autofocus;
@@ -471,7 +474,12 @@ class Field extends StatelessWidget {
           readOnly: readOnly,
           maxLines: maxLines,
           onChanged: onChanged,
-          keyboardType: phone
+          autocorrect: !contact,
+          enableSuggestions: !contact,
+          autofillHints: contact ? const [AutofillHints.username] : null,
+          keyboardType: contact
+              ? TextInputType.emailAddress
+              : phone
               ? TextInputType.phone
               : number || decimal
                   ? TextInputType.numberWithOptions(decimal: decimal)

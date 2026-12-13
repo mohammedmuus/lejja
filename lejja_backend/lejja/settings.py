@@ -89,6 +89,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "lejja.middleware.SecurityHeadersMiddleware",
     "lejja.middleware.LanguageMiddleware",
+    "lejja.middleware.LinkPreviewMiddleware",
     "api.middleware.AppVersionMiddleware",
     "lejja.middleware.PrivatePathMiddleware",
     "accounts.middleware.StaffAreaMiddleware",
@@ -187,6 +188,14 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+def _static_headers(headers, path, url):
+    """Chat apps load share cards and icons from other sites."""
+    headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+
+
+WHITENOISE_ADD_HEADERS_FUNCTION = _static_headers
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 # Receipt photos and other shop files. Served only through views that check who is asking.

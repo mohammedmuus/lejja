@@ -26,7 +26,7 @@
 <main class="site-main">{% block content %}{% endblock %}</main>
 <footer class="site-foot"><div class="wrap spread">
   <div class="row" style="gap:10px">{% logo 28 %}<span>&copy; {% now 'Y' %} Lejja. {% t 'All rights reserved.' %}</span></div>
-  <div class="row" style="gap:16px"><a href="{% url 'website:privacy' %}">{% t 'Privacy' %}</a><a href="{% url 'website:terms' %}">{% t 'Terms' %}</a><a href="{% url 'shopapp:signin' %}">{% t 'Account' %}</a><span>{% t 'Made in Tanzania' %}</span></div>
+  <div class="row" style="gap:16px"><a href="{% url 'website:privacy' %}">{% t 'Privacy' %}</a><a href="{% url 'website:terms' %}">{% t 'Terms' %}</a><a href="{% url 'website:delete_account' %}">{% t 'Delete account' %}</a><a href="{% url 'shopapp:signin' %}">{% t 'Sign in' %}</a></div>
 </div></footer>
 <a href="#home" class="totop glass" data-totop aria-label="{% t 'Back to top' %}" title="{% t 'Back to top' %}">
   <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100"/></svg>{% icon 'up' 18 %}</a>

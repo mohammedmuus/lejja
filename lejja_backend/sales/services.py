@@ -9,7 +9,7 @@ from audit.utils import log
 from stock import services as stock
 from stock.models import Product
 
-from .models import Sale, SaleLine
+from .models import Quotation, QuotationLine, Sale, SaleLine
 
 
 class SaleError(Exception):
@@ -95,3 +95,75 @@ def void(sale, member, reason):
     sale.save(update_fields=["voided_at", "void_reason", "voided_by"])
     log(None, "voided", f"Sale {sale.number}", f"TSh {sale.total:,}", actor=member.user, shop=sale.shop, reason=reason, platform=False)
     return sale
+
+
+def _price(product, mode, given, member):
+    """The list price unless the person may change prices."""
+    listed = product.wholesale_price if mode == "pack" else product.retail_price
+    price = int(given) if given not in (None, "") else listed
+    return price if price == listed or member.may("prices") else listed
+
+
+@transaction.atomic
+def quote(shop, member, lines, channel="retail", name="", phone="", discount=0, quote_id=None, when=None):
+    """Writes down prices for a customer. Stock and the books stay as they are."""
+    if quote_id:
+        found = Quotation.objects.filter(pk=quote_id, shop=shop).first()
+        if found:
+            return found
+    if not lines:
+        raise SaleError("Add at least one product.")
+    when = when or timezone.now()
+    if when > timezone.now() + timedelta(minutes=10):
+        when = timezone.now()
+    q = Quotation(shop=shop, number=shop.next_number("quote_counter"), channel=channel if channel in ("retail", "wholesale") else "retail",
+                  customer_name=(name or "").strip()[:80], customer_phone=(phone or "").strip()[:20], by=member.user, created_at=when)
+    if quote_id:
+        q.id = quote_id
+    q.save()
+    ids = {str(line.get("product")) for line in lines}
+    products = {str(p.pk): p for p in Product.objects.filter(shop=shop, pk__in=ids)}
+    subtotal = 0
+    for line in lines:
+        product = products.get(str(line.get("product")))
+        if product is None:
+            raise SaleError("A product in this sale is not in the shop's list.")
+        mode = "pack" if line.get("mode") == "pack" else "unit"
+        qty = stock.D(line.get("qty", 0))
+        if qty <= 0:
+            continue
+        price = _price(product, mode, line.get("price"), member)
+        amount = int((qty * price).to_integral_value())
+        QuotationLine.objects.create(quotation=q, product=product, name=product.name, mode=mode, qty=qty, price=price, amount=amount)
+        subtotal += amount
+    if not subtotal:
+        raise SaleError("These products have no price yet. Set their prices in Stock first.")
+    q.subtotal = subtotal
+    q.discount = max(0, min(int(discount or 0), subtotal))
+    q.total = subtotal - q.discount
+    q.save(update_fields=["subtotal", "discount", "total"])
+    log(None, "created", f"Invoice {q.number}", f"TSh {q.total:,}", actor=member.user, shop=shop, platform=False)
+    return q
+
+
+@transaction.atomic
+def sell_quote(q, member, method="cash", customer=None, sale_id=None, when=None):
+    """The customer paid: the quotation becomes a sale with the same lines and prices, and the stock goes out."""
+    q = Quotation.objects.select_for_update().get(pk=q.pk)
+    if q.state == "sold" and q.sale_id:
+        return q.sale
+    if q.state != "open":
+        raise SaleError("This invoice was cancelled.")
+    lines = [{"product": str(l.product_id), "mode": l.mode, "qty": str(l.qty), "price": l.price} for l in q.lines.all()]
+    sale = record(q.shop, member, lines, channel=q.channel, method=method, customer=customer, discount=q.discount, sale_id=sale_id, when=when)
+    q.state, q.sale = "sold", sale
+    q.save(update_fields=["state", "sale", "changed_at"])
+    return sale
+
+
+def cancel_quote(q, member):
+    if q.state == "open":
+        q.state = "cancelled"
+        q.save(update_fields=["state", "changed_at"])
+        log(None, "voided", f"Invoice {q.number}", f"TSh {q.total:,}", actor=member.user, shop=q.shop, platform=False)
+    return q

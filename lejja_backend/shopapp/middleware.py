@@ -7,7 +7,7 @@ from lejja.i18n import tr
 
 PUBLIC = ("signin/", "signup/", "code/")
 # What a shop whose plan ran out can still do on the computer.
-READ_ONLY_POSTS = ("plan/", "help/", "switch/", "signout/", "ops/")
+READ_ONLY_POSTS = ("plan/", "help/", "switch/", "signout/", "ops/", "account/")
 
 
 class ShopAreaMiddleware:

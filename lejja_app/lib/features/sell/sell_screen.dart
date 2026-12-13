@@ -10,6 +10,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../stock/product_form.dart';
+import 'quotations_screen.dart';
 import 'receipt_sheet.dart';
 import 'scan.dart';
 
@@ -198,14 +199,17 @@ class _SellScreenState extends State<SellScreen> {
   static String _method(String m) => const {'cash': 'Cash', 'mpesa': 'M-Pesa', 'bank': 'Bank', 'credit': 'On credit'}[m] ?? m;
 
   Future<void> _checkout(Books books) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _CartSheet(books: books, cart: _cart, channel: _channel),
     );
-    if (saved == true && mounted) {
+    if (saved == 'sale' && mounted) {
       setState(_cart.clear);
-      say(context, t('Sale saved. Stock and profit updated.'));
+      say(context, t('Sale recorded. Stock and profit updated.'));
+    } else if (saved != null && saved.startsWith('quote:') && mounted) {
+      setState(_cart.clear);
+      await openQuotation(context, saved.substring(6));
     } else if (mounted) {
       setState(() => _cart.removeWhere((_, l) => l.qty <= 0));
     }
@@ -297,7 +301,45 @@ class _CartSheetState extends State<_CartSheet> {
       'customer': _method == 'credit' ? _customer : null,
       'discount': toInt(_discount.text),
     });
-    if (mounted) Navigator.pop(context, true);
+    if (mounted) Navigator.pop(context, 'sale');
+  }
+
+  /// Prices for a customer who pays later: no stock moves until the sale is recorded.
+  Future<void> _quote() async {
+    final lines = widget.cart.values.where((l) => l.qty > 0).map((l) => {'product': l.product['id'], 'mode': l.mode, 'qty': '${l.qty}', 'price': l.price}).toList();
+    if (lines.isEmpty) return;
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(t('Make invoice')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(t('An invoice does not take stock. When the customer pays, open it and record the sale.'), style: Theme.of(d).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            Field(label: t('Customer name'), controller: name, autofocus: true),
+            Field(label: t('Phone number'), controller: phone, phone: true),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(t('Make invoice'))),
+        ],
+      ),
+    );
+    final who = name.text.trim(), number = phone.text.trim();
+    name.dispose();
+    phone.dispose();
+    if (go != true || !mounted) return;
+    final id = await widget.books.record('quote', {
+      'lines': lines,
+      'channel': widget.channel,
+      'name': who,
+      'phone': number,
+      'discount': toInt(_discount.text),
+    });
+    if (mounted) Navigator.pop(context, 'quote:$id');
   }
 
   @override
@@ -354,7 +396,9 @@ class _CartSheetState extends State<_CartSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          MainButton(label: t('Save sale'), icon: Icons.check_rounded, busy: _busy, onTap: _subtotal > 0 ? _save : null),
+          MainButton(label: t('Record sale'), icon: Icons.check_rounded, busy: _busy, onTap: _subtotal > 0 ? _save : null),
+          const SizedBox(height: 8),
+          SoftButton(label: t('Make invoice'), icon: Icons.request_quote_outlined, onTap: _subtotal > 0 && !_busy ? _quote : null),
         ]),
       ),
     );

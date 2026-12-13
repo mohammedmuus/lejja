@@ -70,6 +70,7 @@ class User(AbstractUser):
     failed_logins = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     session_mark = models.CharField(max_length=32, blank=True, help_text="Changes on sign out everywhere, which ends every app session")
+    delete_after = models.DateTimeField(null=True, blank=True, help_text="Set when the person asks to delete the account. Signing in before this time keeps it.")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
