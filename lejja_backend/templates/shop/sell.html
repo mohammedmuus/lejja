@@ -3,17 +3,21 @@
 {% block content %}
 <div class="top rise"><div class="grow"><h1>{% t 'Sell' %}</h1><p>{% day today '%A, %d %B' %}. {% t 'Tap a product to add it to the sale.' %}</p></div>
   <div class="row"><a class="btn" href="{% url 'shopapp:quotations' %}">{% t 'Invoices' %}{% if open_quotes %} <span class="chip dark">{{ open_quotes }}</span>{% endif %}</a><a class="btn" href="{% url 'shopapp:sales' %}">{% t 'All sales' %}</a><a class="btn" href="{% url 'shopapp:stock_in' %}">{% icon 'plus' %}{% t 'Stock in' %}</a></div></div>
-<div class="stats rise d1">
-  <div class="stat dark"><small>{% t 'Sales today' %}</small><strong>TSh {{ cards.net|tsh }}</strong><em>{{ cards.count }} {% t 'sales' %}</em></div>
-  <div class="stat glass"><small>{% t 'Cash' %}</small><strong>{{ cards.cash|tsh }}</strong><em>M-Pesa {{ cards.mpesa|tsh }}</em></div>
-  <div class="stat glass"><small>{% t 'On credit' %}</small><strong>{{ cards.credit|tsh }}</strong><em>{% t 'Bank' %} {{ cards.bank|tsh }}</em></div>
-  {% if can_profit %}<div class="stat glass"><small>{% t 'Profit' %}</small><strong>{{ cards.gross_profit|tsh }}</strong><em>{% if cards.vs_yesterday >= 0 %}+{% endif %}{{ cards.vs_yesterday|tsh }} {% t 'vs yesterday' %}</em></div>
-  {% else %}<div class="stat glass"><small>{% t 'Average sale' %}</small><strong>{{ cards.average|tsh }}</strong><em>&nbsp;</em></div>{% endif %}
-</div>
-<div class="sellgrid" id="sell" data-channel="{{ channel }}" data-after="{% url 'shopapp:sell' %}">
+<section class="card glass todaycard rise d1">
+  <div class="tc-total"><small>{% t 'Sales today' %}</small><strong>TSh {{ cards.net|tsh }}</strong><em>{{ cards.count }} {% t 'sales' %}{% if can_profit %}, {% t 'gross profit' %} <b>{{ cards.gross_profit|tsh }}</b>{% endif %}</em></div>
+  <div class="tc-chart">{{ spark }}</div>
+  <div class="tc-figs">
+    <div><small>{% t 'Cash' %}</small><b>{{ cards.cash|tsh }}</b></div>
+    <div><small>M-Pesa</small><b>{{ cards.mpesa|tsh }}</b></div>
+    <div><small>{% t 'On credit' %}</small><b>{{ cards.credit|tsh }}</b></div>
+    <div><small class="{% if low_count %}red{% endif %}">{% if low_count %}<span class="reddot"></span>{% endif %}{% t 'Low stock' %}</small><b class="{% if low_count %}red{% endif %}">{{ low_count }} {% t 'items' %}</b></div>
+  </div>
+</section>
+<div class="sellgrid" id="sell" data-channel="{{ channel }}" data-after="{% url 'shopapp:sell' %}" data-lang="{{ request.lang }}" data-shop="{{ shop.pk }}">
   <section class="card glass rise d2">
     <div class="row" style="margin-bottom:12px">
-      <label style="flex:1;min-width:200px;position:relative"><span class="sr">{% t 'Find product' %}</span><input id="find" class="input" placeholder="{% t 'Search or scan the item' %}" autocomplete="off"></label>
+      <label class="infind" style="flex:1;min-width:200px"><span class="sr">{% t 'Find product' %}</span>{% icon 'search' %}<input id="find" class="input" placeholder="{% t 'Search, scan or say the item' %}" autocomplete="off" enterkeyhint="search"><kbd class="hide-m">F2</kbd></label>
+      <button type="button" class="btn speak" id="sspeak" aria-pressed="false" aria-label="{% t 'Speak' %}">{% icon 'mic' %}<span class="hide-m">{% t 'Tap to speak' %}</span></button>
       {% if shop.sells == 'both' %}<div class="seg"><button type="button" class="{% if channel == 'retail' %}on{% endif %}" data-channel-pick="retail">{% t 'Retail' %}</button><button type="button" class="{% if channel == 'wholesale' %}on{% endif %}" data-channel-pick="wholesale">{% t 'Wholesale' %}</button></div>{% endif %}
     </div>
     {% if categories %}<div class="row" style="gap:6px;margin-bottom:12px"><button type="button" class="chip on dark" data-cat="all">{% t 'All' %}</button>{% for c in categories %}<button type="button" class="chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}</div>{% endif %}
@@ -25,6 +29,8 @@
   </section>
   <aside class="cart card glass rise d3" id="cartbox">
     <div class="spread"><h2>{% t 'This sale' %}</h2><span class="chip"><span id="count">0</span>&nbsp;{% t 'items' %}</span></div>
+    {% if customers %}<label class="field" style="margin:8px 0 0"><span class="sr">{% t 'Customer' %}</span><select id="customer"><option value="">{% t 'Walk-in customer' %}</option>{% for c in customers %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label>{% endif %}
+    <p class="small muted" id="sheard" aria-live="polite" style="margin:6px 0 0"></p>
     <div class="empty">{% t 'Tap products to add them.' %}</div>
     <div class="lines" id="lines"></div>
     <label class="field" style="margin:10px 0 0"><span>{% t 'Discount' %}</span><input id="discount" inputmode="numeric" placeholder="0"></label>
@@ -35,8 +41,9 @@
       <label><input type="radio" name="method" value="bank"><span>{% t 'Bank' %}</span></label>
       {% if can_credit %}<label><input type="radio" name="method" value="credit"><span>{% t 'Credit' %}</span></label>{% endif %}
     </div>
-    <div id="customerbox" style="display:none"><label class="field"><span>{% t 'Customer' %}</span><select id="customer"><option value="">{% t 'Choose' %}</option>{% for c in customers %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label></div>
-    <div class="row"><button type="button" class="btn ghost" id="clear">{% t 'Clear' %}</button><button type="button" class="btn main" id="save" style="flex:1" disabled>{% icon 'check' %}{% t 'Record sale' %}</button></div>
+    <div class="row"><button type="button" class="btn red" id="save" style="flex:1" disabled>{% icon 'check' %}{% t 'Record sale' %}<kbd class="hide-m">Enter</kbd></button></div>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:6px"><button type="button" class="btn sm ghost" id="hold" disabled>{% t 'Hold sale' %}</button><button type="button" class="btn sm ghost" id="clear">{% t 'Clear' %}</button></div>
+    <div class="held" id="held" hidden><small class="muted">{% t 'Held sales' %}</small><div class="row" id="heldlist" style="gap:6px;flex-wrap:wrap"></div></div>
     <details class="quotebox" id="quotebox"><summary>{% t 'Customer not paying yet? Make an invoice' %}</summary>
       <div class="qgrid"><label class="field"><span>{% t 'Customer name' %}</span><input id="qname" maxlength="80" autocomplete="off"></label>
       <label class="field"><span>{% t 'Phone number' %}</span><input id="qphone" maxlength="20" inputmode="tel" autocomplete="off"></label></div>
@@ -44,6 +51,11 @@
       <p class="small muted" style="margin:6px 0 0">{% t 'An invoice does not take stock. When the customer pays, open it and record the sale.' %}</p>
     </details>
   </aside>
+  <nav class="quickbar card glass rise d3" aria-label="{% t 'Quick links' %}">
+    {% if can_expense %}<a href="{% url 'shopapp:expenses' %}">{% icon 'expense' 16 %}{% t 'Expense' %}</a>{% endif %}
+    {% if can_stock %}<a href="{% url 'shopapp:stock_in' %}">{% icon 'box' 16 %}{% t 'Stock in' %}</a>{% endif %}
+    {% if can_customers %}<a href="{% url 'shopapp:customers' %}?show=owe">{% icon 'credit' 16 %}{% t 'Collect credit' %}</a>{% endif %}
+  </nav>
 </div>
 <section class="card glass rise" style="margin-top:14px">
   <div class="card-head"><h2>{% t 'Latest sales' %}</h2><a class="btn sm" href="{% url 'shopapp:sales' %}">{% t 'All sales' %}</a></div>
@@ -57,4 +69,4 @@
 <a href="#cartbox" class="mcart hide-d hidden" id="mcart"><span><b id="mcount">0</b> {% t 'items' %}</span><b>TSh <span id="mtotal">0</span></b><span class="chip dark">{% t 'This sale' %}</span></a>
 {% include "partials/void.html" %}
 {% endblock %}
-{% block scripts %}<script type="application/json" id="products">{{ products_json|safe }}</script>{% endblock %}
+{% block scripts %}<script type="application/json" id="products">{{ products_json|safe }}</script><script type="application/json" id="voicewords">{{ voice_json|safe }}</script>{% endblock %}

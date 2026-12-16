@@ -22,7 +22,7 @@
   <label class="field"><span>{% t 'Words at the bottom' %}</span><input name="receipt_footer" value="{{ shop.receipt_footer }}" maxlength="120"></label>
   <label class="check"><input type="checkbox" name="receipt_name" {% if shop.receipt_name %}checked{% endif %}><span><b>{% t 'Shop name at the top' %}</b></span></label>
   <label class="check"><input type="checkbox" name="print_after_sale" {% if shop.print_after_sale %}checked{% endif %}><span><b>{% t 'Print after every sale' %}</b></span></label>
-  <label class="check"><input type="checkbox" name="sms_receipt" {% if shop.sms_receipt %}checked{% endif %}><span><b>{% t 'SMS receipt to credit customers' %}</b></span></label>
+  <label class="check"><input type="checkbox" name="sms_receipt" {% if shop.sms_receipt %}checked{% endif %}><span><b>{% t 'Send the receipt by SMS when the customer gives a number' %}</b></span></label>
   <h3 style="margin:16px 0 4px">{% t 'Alerts' %}</h3>
   <label class="check"><input type="checkbox" name="low_alerts" {% if shop.low_alerts %}checked{% endif %}><span><b>{% t 'Low stock alerts' %}</b></span></label>
   <label class="check"><input type="checkbox" name="day_end_reminder" {% if shop.day_end_reminder %}checked{% endif %}><span><b>{% t 'Remind me to close the day' %}</b></span></label>

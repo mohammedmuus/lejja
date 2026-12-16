@@ -85,14 +85,26 @@ class _StatementState extends State<Statement> {
           Section(
             title: t('Record a payment'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Field(label: '${t('Amount')} (TSh)', controller: _amount, number: true),
+              Builder(builder: (context) {
+                final owed = toInt(books.customers.where((x) => x['id'] == widget.customerId).firstOrNull?['owed']);
+                final quick = {if (owed > 0) owed, if (owed > 100000) 100000, if (owed > 50000) 50000}.toList();
+                if (quick.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (var i = 0; i < quick.length; i++)
+                      Chip2(i == 0 ? '${t('Full')} ${money(quick[i])}' : money(quick[i]), on: toInt(_amount.text) == quick[i], onTap: () => setState(() => _amount.text = '${quick[i]}')),
+                  ]),
+                );
+              }),
+              Field(label: '${t('Amount')} (TSh)', controller: _amount, number: true, onChanged: (_) => setState(() {})),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Seg<String>(items: {'cash': t('Cash'), 'mpesa': 'M-Pesa', 'bank': t('Bank')}, value: _method, onChanged: (v) => setState(() => _method = v)),
               ),
               const SizedBox(height: 12),
               MainButton(
-                label: t('Save payment'),
+                label: t('Save payment'), red: true,
                 icon: Icons.check_rounded,
                 onTap: () async {
                   final amount = toInt(_amount.text);

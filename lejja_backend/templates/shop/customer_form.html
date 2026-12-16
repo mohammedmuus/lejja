@@ -10,12 +10,13 @@
     <label class="field"><span>{% t 'Area' %}</span><input name="area" maxlength="120" value="{% if d %}{{ d.area }}{% elif c %}{{ c.area }}{% endif %}"></label>
     <label class="field"><span>{% t 'Type' %}</span><select name="kind">{% for v, l in kinds %}<option value="{{ v }}" {% if c.kind == v or d.kind == v %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select></label>
     <label class="field"><span>{% t 'Prices' %}</span><select name="price_list"><option value="retail">{% t 'Retail prices' %}</option><option value="wholesale" {% if c.price_list == 'wholesale' or d.price_list == 'wholesale' %}selected{% endif %}>{% t 'Wholesale prices' %}</option></select></label>
-    <label class="field"><span>{% t 'Credit limit' %} (TSh)</span><input name="limit" inputmode="numeric" value="{% if d %}{{ d.limit }}{% elif c %}{{ c.limit }}{% endif %}" {% if c and not member.is_owner %}readonly{% endif %}><small class="help">{% t '0 means no limit. Only the owner can change it.' %}</small></label>
-    <label class="field"><span>{% t 'Pays back within (days)' %}</span><input name="days" inputmode="numeric" value="{% if d %}{{ d.days }}{% elif c %}{{ c.days }}{% else %}14{% endif %}"></label>
+    <label class="field"><span>{% t 'Credit limit' %} (TSh)</span><span class="chips" data-fill-for="limit">{% for v in limit_chips %}<button type="button" class="chip" data-set="{{ v }}">{{ v|tsh }}</button>{% endfor %}</span><input name="limit" inputmode="numeric" value="{% if d %}{{ d.limit }}{% elif c %}{{ c.limit }}{% endif %}" {% if c and not member.is_owner %}readonly{% endif %}><small class="help">{% t '0 means no limit. Only the owner can change it.' %}</small></label>
+    <label class="field"><span>{% t 'Pays back within (days)' %}</span><span class="chips" data-fill-for="days">{% for v in day_chips %}<button type="button" class="chip" data-set="{{ v }}">{{ v }} {% t 'days' %}</button>{% endfor %}</span><input name="days" inputmode="numeric" value="{% if d %}{{ d.days }}{% elif c %}{{ c.days }}{% else %}14{% endif %}"></label>
     {% if not c %}<label class="field"><span>{% t 'Already owes from before' %} (TSh)</span><input name="opening_balance" inputmode="numeric" placeholder="0"></label>{% endif %}
   </div>
-  <label class="check"><input type="checkbox" name="reminders" {% if not c or c.reminders %}checked{% endif %}><span><b>{% t 'SMS reminders' %}</b><small>{% t 'Lejja can text the amount owed when you ask.' %}</small></span></label>
-  <div class="row end" style="margin-top:10px"><button class="btn main">{% icon 'check' %}{% t 'Save customer' %}</button></div>
+  <label class="check"><input type="checkbox" name="reminders" {% if not c or c.reminders %}checked{% endif %}><span><b>{% t 'SMS reminder' %}</b><small>{% t 'Sent 2 days before payment is due, and on the day.' %}</small></span></label>
+  <p class="note small" data-credit-note>{% t 'A sale on credit stops at the limit until the owner allows more. Payment is due within the days set, after each sale.' %}</p>
+  <div class="row end" style="margin-top:10px"><button class="btn red">{% icon 'check' %}{% t 'Save customer' %}</button></div>
 </form>
 {% endwith %}
 {% endblock %}

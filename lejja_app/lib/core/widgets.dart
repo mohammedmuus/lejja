@@ -638,3 +638,64 @@ class PrefToggles extends StatelessWidget {
     ]);
   }
 }
+
+
+/// A small line of how a figure grew through the day, with a soft fill under it.
+class Spark extends StatelessWidget {
+  const Spark({super.key, required this.values, this.labels = const [], this.height = 56});
+
+  final List<num> values;
+  final List<String> labels;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final picks = labels.isEmpty ? <int>[] : {0, labels.length ~/ 2, labels.length - 1}.toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(height: height, child: CustomPaint(painter: _SparkPainter(values, p.strong, p.soft))),
+      if (picks.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Row(children: [
+          for (var i = 0; i < picks.length; i++) ...[
+            if (i > 0) const Spacer(),
+            Text(labels[picks[i]], style: TextStyle(fontSize: 10, color: p.muted)),
+          ],
+        ]),
+      ],
+    ]);
+  }
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.values, this.line, this.fill);
+
+  final List<num> values;
+  final Color line;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = values.length < 2 ? [0, ...values.isEmpty ? [0] : values] : values;
+    final top = v.fold<num>(1, (a, b) => b > a ? b : a);
+    Offset at(int i) => Offset(size.width * i / (v.length - 1), 3 + (size.height - 6) * (1 - v[i] / top));
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < v.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    final area = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(area, Paint()..color = fill);
+    canvas.drawPath(path, Paint()
+      ..color = line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round);
+    canvas.drawCircle(at(v.length - 1), 3, Paint()..color = line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter old) => old.values != values || old.line != line;
+}

@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
 import '../../core/books.dart';
 import '../../core/format.dart';
+import '../../core/glass.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -112,7 +114,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               for (final c in books.categories) Chip2(t('${c['name']}'), on: _category == '${c['id']}', onTap: () => setState(() => _category = '${c['id']}')),
             ]),
             const SizedBox(height: 12),
-            Field(label: '${t('Amount')} (TSh)', controller: _amount, number: true, hint: '0'),
+            _AmountPad(controller: _amount, onChanged: () => setState(() {})),
             Text(t('Paid from'), style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 6),
             Align(
@@ -132,7 +134,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 },
               ),
               const SizedBox(width: 10),
-              Expanded(child: MainButton(label: t('Save expense'), icon: Icons.check_rounded, busy: _busy, onTap: books.readOnly ? null : () => _save(books))),
+              Expanded(child: MainButton(label: t('Save expense'), red: true, icon: Icons.check_rounded, busy: _busy, onTap: books.readOnly ? null : () => _save(books))),
             ]),
           ]),
         ),
@@ -163,4 +165,66 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   static bool _same(DateTime? a, DateTime b) => a != null && a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+
+/// The amount shown large, typed with a number pad as on a till: 1 to 9, 000, 0 and Del.
+class _AmountPad extends StatelessWidget {
+  const _AmountPad({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  void _press(String key) {
+    var v = controller.text;
+    if (key == 'del') {
+      v = v.isEmpty ? v : v.substring(0, v.length - 1);
+    } else if (v.length < 10 && !(v.isEmpty && key.startsWith('0'))) {
+      v += key;
+    }
+    controller.text = v;
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Glass(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(children: [
+          Text(t('Amount'), style: Theme.of(context).textTheme.bodySmall),
+          const Spacer(),
+          Text('TSh ${money(toInt(controller.text))}', style: TextStyle(fontFamily: 'Jakarta', fontSize: 24, fontWeight: FontWeight.w800, color: p.strong)),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 2.6,
+        children: [
+          for (final k in keys)
+            Glass(
+              radius: 14,
+              padding: EdgeInsets.zero,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _press(k);
+              },
+              child: Center(
+                child: k == 'del'
+                    ? Icon(Icons.backspace_outlined, size: 18, color: p.strong)
+                    : Text(k, style: TextStyle(fontFamily: 'Jakarta', fontSize: 17, fontWeight: FontWeight.w600, color: p.strong)),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+    ]);
+  }
 }

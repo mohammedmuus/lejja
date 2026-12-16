@@ -147,6 +147,8 @@ class AppTheme {
         backgroundColor: p.dark ? const Color(0xFF0E1630) : const Color(0xFFF8F7F4),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
         showDragHandle: true,
+        // On tablets and wide phones the sheet stays a readable width instead of stretching edge to edge.
+        constraints: const BoxConstraints(maxWidth: 640),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),

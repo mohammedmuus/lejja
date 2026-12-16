@@ -18,7 +18,7 @@ class CreditScreen extends StatefulWidget {
 
 class _CreditScreenState extends State<CreditScreen> {
   final _search = TextEditingController();
-  String _show = 'owe';
+  String _show = 'all';
   int _shown = 30;
 
   @override
@@ -36,6 +36,7 @@ class _CreditScreenState extends State<CreditScreen> {
     final overdue = rows.where((c) => c['overdue'] == true).length;
     if (_show == 'owe') rows = rows.where((c) => toInt(c['owed']) > 0).toList();
     if (_show == 'overdue') rows = rows.where((c) => c['overdue'] == true).toList();
+    if (_show == 'paid') rows = rows.where((c) => toInt(c['owed']) <= 0).toList();
     if (q.isNotEmpty) rows = rows.where((c) => '${c['name']}'.toLowerCase().contains(q) || '${c['phone']}'.contains(q)).toList();
     rows.sort((a, b) => toInt(b['owed']).compareTo(toInt(a['owed'])));
     return ScrollPage(
@@ -52,18 +53,24 @@ class _CreditScreenState extends State<CreditScreen> {
           ),
         const SizedBox(height: 12),
         StatGrid(children: [
-          Stat(label: t('Owed to the shop'), value: 'TSh ${money(books.owedTotal)}', dark: true),
-          Stat(label: t('Past their days'), value: '$overdue', valueColor: overdue > 0 ? p.redText : null, onTap: () => setState(() => _show = 'overdue')),
+          Stat(label: t('Customers owe you'), value: 'TSh ${money(books.owedTotal)}', dark: true),
+          Stat(
+            label: t('Over 30 days'),
+            value: money(books.customers.where((c) => toInt(c['owed']) > 0 && toInt(c['owed_days']) > 30).fold<int>(0, (a, c) => a + toInt(c['owed']))),
+            valueColor: overdue > 0 ? p.redText : null,
+            onTap: () => setState(() => _show = 'overdue'),
+          ),
+          Stat(label: t('Customers with a balance'), value: '${books.customers.where((c) => toInt(c['owed']) > 0).length}'),
         ]),
         TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(hintText: t('Find customer'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
+          decoration: InputDecoration(hintText: t('Search by name or phone'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
         ),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: Seg<String>(items: {'owe': t('Owe'), 'overdue': t('Overdue'), 'all': t('All')}, value: _show, onChanged: (v) => setState(() => _show = v)),
+          child: Seg<String>(items: {'all': t('All'), 'overdue': t('Overdue'), 'paid': t('Paid up')}, value: _show, onChanged: (v) => setState(() => _show = v)),
         ),
         const SizedBox(height: 10),
         Section(

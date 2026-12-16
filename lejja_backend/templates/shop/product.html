@@ -3,11 +3,21 @@
 {% block content %}
 <div class="top rise"><a class="btn icon" href="{% url 'shopapp:stock' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{{ product.name }}</h1><p>{% t 'Stock card' %}. {% t 'Every change, with who made it and the balance after it.' %}</p></div>
   <div class="row"><a class="btn" href="{% url 'shopapp:product_edit' product.pk %}">{% t 'Change' %}</a></div></div>
-<div class="stats rise d1">
-  <div class="stat dark"><small>{% t 'In stock' %}</small><strong>{{ product.stock_label }}</strong><em>{% if product.packed %}{{ product.units_total|qty }} {{ product.unit_name }}{% endif %}&nbsp;</em></div>
-  <div class="stat glass"><small>{% t 'Retail' %}</small><strong>{{ product.retail_price|tsh }}</strong><em>{% t 'per' %} {{ product.unit_name }}</em></div>
-  <div class="stat glass"><small>{% t 'Wholesale' %}</small><strong>{{ product.wholesale_price|tsh }}</strong><em>{% t 'per' %} {% if product.packed %}{{ product.pack_name }}{% else %}{{ product.unit_name }}{% endif %}</em></div>
-  <div class="stat glass"><small>{% t 'Stock at cost' %}</small><strong>{{ product.stock_value|tsh }}</strong><em>{% if product.low %}<span class="red">{% t 'Running low' %}</span>{% else %}&nbsp;{% endif %}</em></div>
+<div class="cardstats rise d1">
+  <section class="card glass instock">
+    <div class="spread"><small class="muted">{% t 'In stock now' %}</small>{% if product.photo %}<span class="photo sm"><img src="{% url 'shopapp:product_photo' product.pk %}" alt=""></span>{% endif %}</div>
+    <strong>{{ product.stock_label }}</strong>
+    {% if product.packed %}<div class="grid2" style="margin-top:10px">
+      <div class="mini"><small>{% t 'Sealed packs' %}</small><b>{{ fig.sealed }}</b></div>
+      <div class="mini"><small>{% t 'Open pack' %}</small><b>{{ fig.loose|qty }} {% t 'of' %} {{ product.pack_size|qty }} {% t 'left' %}</b><i class="bar"><b style="width:{{ fig.open_pct }}%"></b></i></div>
+    </div>{% endif %}
+  </section>
+  <section class="card glass"><div class="mini"><small>{% t 'Total' %} {{ product.unit_name }}</small><b>{{ fig.units|qty }}</b></div>
+    <div class="mini"><small>{% t 'Value at cost' %}</small><b>{{ fig.value_cost|tsh }}</b></div>
+    <div class="mini"><small>{% t 'At selling price' %}</small><b>{{ fig.value_sale|tsh }}</b></div></section>
+  <section class="card glass"><div class="mini"><small>{% t 'Sold, last 30 days' %}</small><b>{% if product.packed %}{{ fig.sold_packs|qty }} {{ product.pack_name }}{% else %}{{ fig.sold_units|qty }} {{ product.unit_name }}{% endif %}</b></div>
+    <div class="mini"><small>{% t 'Days left' %}</small><b class="{% if fig.days_left is not None and fig.days_left < 7 %}red{% endif %}">{% if fig.days_left is None %}-{% else %}{% t 'About' %} {{ fig.days_left }}{% endif %}</b></div>
+    <div class="mini"><small>{% t 'Alert below' %}</small><b class="{% if product.low %}red{% endif %}">{{ product.alert_level|qty }} {% if product.packed %}{{ product.pack_name }}{% else %}{{ product.unit_name }}{% endif %}</b></div></section>
 </div>
 {% if member.is_owner or 'adjust' in member.rights %}
 <div class="cols even">
@@ -21,7 +31,8 @@
     <div class="grid2">{% if product.packed %}<label class="field"><span>{% t 'Sealed packs' %}</span><input name="sealed" inputmode="numeric" value="{{ product.sealed }}"></label>{% endif %}<label class="field"><span>{% t 'Loose units' %}</span><input name="loose" inputmode="decimal" value="{{ product.loose|qty }}"></label></div>
     <div class="row end"><button class="btn">{% t 'Save count' %}</button></div></form>
 </div>{% endif %}
-<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Stock card' %}</h2>
+<section class="card glass rise" style="margin-top:14px"><div class="spread" style="margin-bottom:10px"><h2>{% t 'Stock history' %}</h2>
+  <div class="seg">{% for key, label in filters %}<a href="?show={{ key }}" class="{% if show == key %}on{% endif %}">{{ label|trw:request }}</a>{% endfor %}</div></div>
 <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'What' %}</th><th class="num">{% t 'Change' %}</th><th class="num">{% t 'Balance' %}</th><th class="hide-m">{% t 'By' %}</th><th></th></tr></thead><tbody>
 {% for m in page %}<tr class="{% if m.voided %}void{% endif %}"><td class="nowrap">{% day m.created_at '%d %b %H:%M' %}</td><td>{{ m.get_kind_display|trw:request }}{% if m.ref %}, {{ m.ref }}{% endif %}{% if m.reason %}<br><span class="small muted">{{ m.reason|trw:request }}</span>{% endif %}</td>
 <td class="num nowrap">{{ m.change_label }}</td><td class="num nowrap">{{ m.balance_label }}</td><td class="hide-m">{{ m.by|default:'' }}</td>

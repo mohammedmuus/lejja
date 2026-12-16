@@ -11,10 +11,11 @@ Future<void> offerUnlock(BuildContext context) async {
   final hasBio = await session.biometrics.available();
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (context) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.paddingOf(context).bottom + 28),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('Lock Lejja on this phone'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),
@@ -55,7 +56,7 @@ Future<void> offerUnlock(BuildContext context) async {
 /// Asks for a new PIN twice. Returns it when both match.
 Future<String?> choosePin(BuildContext context) async {
   if (!context.mounted) return null;
-  return showModalBottomSheet<String>(context: context, isScrollControlled: true, builder: (_) => const _ChoosePin());
+  return showModalBottomSheet<String>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => const _ChoosePin());
 }
 
 class _ChoosePin extends StatefulWidget {

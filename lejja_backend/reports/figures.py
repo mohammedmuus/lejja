@@ -132,3 +132,124 @@ def today_cards(shop, channel="all"):
     yesterday = summary(shop, today - timedelta(days=1), today - timedelta(days=1), channel)
     data["vs_yesterday"] = data["net"] - yesterday["net"]
     return data
+
+
+def hourly_today(shop, opens=6):
+    """Sales so far today, added up hour by hour from opening time to now, for the small line on the sell screen."""
+    now = timezone.localtime()
+    today = now.date()
+    start, end = period(today, today)
+    last = max(now.hour, opens + 1)
+    totals = defaultdict(int)
+    for s in Sale.objects.filter(shop=shop, voided_at__isnull=True, created_at__gte=start, created_at__lt=end).only("created_at", "total"):
+        hour = max(timezone.localtime(s.created_at).hour, opens)
+        totals[hour] += s.total
+    running, values, labels = 0, [], []
+    for hour in range(opens, last + 1):
+        running += totals.get(hour, 0)
+        values.append(running)
+        labels.append(f"{hour:02d}:00")
+    return {"labels": labels, "values": values}
+
+
+def previous(start, end):
+    """The same number of days just before a period, to compare with."""
+    length = (end - start).days + 1
+    return start - timedelta(days=length), start - timedelta(days=1)
+
+
+def change(now, before):
+    """Change and change in percent, or None when there is nothing to compare with."""
+    diff = now - before
+    return {"diff": diff, "pct": round(diff * 100 / before, 1) if before else None}
+
+
+def six_months(shop, end_day, months=6):
+    """Net sales and net profit for each of the last months, oldest first, for the trend chart."""
+    out = []
+    year, month = end_day.year, end_day.month
+    stack = []
+    for _ in range(months):
+        stack.append((year, month))
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+    for y, m in reversed(stack):
+        first = end_day.replace(year=y, month=m, day=1)
+        nxt = first.replace(year=y + (m == 12), month=1 if m == 12 else m + 1)
+        last = min(nxt - timedelta(days=1), end_day)
+        s = summary(shop, first, last)
+        out.append({"label": first.strftime("%b"), "month": first, "net": s["net"], "net_profit": s["net_profit"]})
+    return out
+
+
+FIXED_WORDS = ("rent", "kodi", "pango", "staff", "wage", "salary", "mshahara", "phone", "internet", "simu")
+
+
+def cost_split(data):
+    """Costs that stay the same each month (rent, staff, phone) and those that move with trade, and the sales needed to cover them."""
+    fixed = sum(r["s"] or 0 for r in data["expense_categories"] if any(w in (r["category__name"] or "").lower() for w in FIXED_WORDS))
+    moving = data["expenses"] - fixed
+    margin = data["margin"] or 0
+    return {"fixed": fixed, "moving": moving, "break_even": int(data["expenses"] / margin) if margin else None,
+            "fixed_pct": round(fixed * 100 / data["expenses"]) if data["expenses"] else 0}
+
+
+def stock_position(shop, days=30, limit=12):
+    """What is on the shelf, what it is worth, how fast it sells and what to reorder."""
+    from stock.models import Product
+    from stock.services import card_figures
+
+    rows = []
+    for p in Product.objects.filter(shop=shop, active=True):
+        f = card_figures(p, days)
+        if f["units"] <= 0 and not f["sold_units"]:
+            continue
+        left = f["days_left"]
+        action = "Reorder now" if p.low or (left is not None and left < 8) else ("Slow, hold orders" if left is not None and left > 60 else "Enough")
+        rows.append({"name": p.name, "stock": p.stock_label, "unit_cost": int((p.avg_cost or 0) * (p.pack_size if p.packed else 1)),
+                     "value": f["value_cost"], "sold": f["sold_packs"] if p.packed else f["sold_units"], "sold_unit": p.pack_name if p.packed else p.unit_name,
+                     "days_left": left, "action": action})
+    rows.sort(key=lambda r: (r["action"] != "Reorder now", -r["value"]))
+    return rows[:limit]
+
+
+def key_points(now, before, top, owing, stock, lang="en"):
+    """Plain sentences on what changed and why, in the shop's language."""
+    from lejja.i18n import tr
+
+    def m(v):
+        return f"{int(v):,}"
+
+    out = []
+    np_change = change(now["net_profit"], before["net_profit"])
+    if now["net"] or before["net"]:
+        if np_change["pct"] is not None:
+            word = tr("rose", lang) if np_change["diff"] >= 0 else tr("fell", lang)
+            out.append(f"{tr('Net profit', lang)} {word} {abs(np_change['pct'])}% {tr('to', lang)} {m(now['net_profit'])}. "
+                       f"{tr('Gross margin', lang)} {round(now['margin'] * 100, 1)}% ({tr('was', lang)} {round(before['margin'] * 100, 1)}%).")
+        else:
+            out.append(f"{tr('Net profit', lang)}: {m(now['net_profit'])}. {tr('Gross margin', lang)} {round(now['margin'] * 100, 1)}%.")
+    if now["net"]:
+        per_100 = round(now["expenses"] * 100 / now["net"], 2)
+        line = f"{tr('Every 100 shillings of sales now carries', lang)} {per_100} {tr('of running costs', lang)}"
+        if before["net"]:
+            line += f", {tr('was', lang)} {round(before['expenses'] * 100 / before['net'], 2)}"
+        out.append(line + ".")
+    grow = []
+    before_cats = {r["category__name"]: r["s"] or 0 for r in before["expense_categories"]}
+    for r in now["expense_categories"]:
+        was = before_cats.get(r["category__name"], 0)
+        if was and (r["s"] or 0) > was * 1.08:
+            grow.append(tr(r["category__name"] or "", lang))
+    if grow:
+        out.append(f"{', '.join(grow[:3])}: {tr('these costs went up against the last period.', lang)}")
+    short = [r["name"] for r in stock if r["action"] == "Reorder now"][:3]
+    if short:
+        out.append(f"{', '.join(short)}: {tr('under 8 days of stock left at the current selling rate.', lang)}")
+    late = [r for r in owing if r["days"] > 30]
+    if late:
+        out.append(f"{late[0]['name']} {tr('owes', lang)} {m(late[0]['owed'])} {tr('for more than 30 days.', lang)}")
+    if top:
+        out.append(f"{tr('Best seller', lang)}: {top[0]['name']}, {m(top[0]['amount'])}.")
+    return out[:5]

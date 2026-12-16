@@ -41,9 +41,12 @@ class LejjaApp extends StatelessWidget {
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: Prefs.theme.value,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: Layout.clampText(context)),
-              child: child ?? const SizedBox.shrink(),
+            builder: (context, child) => BooksScope(
+              books: SessionScope.of(context).books,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: Layout.clampText(context)),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
             home: ValueListenableBuilder<String?>(
               valueListenable: Shield.blocked,

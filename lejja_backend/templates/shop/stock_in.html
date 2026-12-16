@@ -1,19 +1,42 @@
 {% extends "shop/base.html" %}
 {% block page_title %}{% t 'Stock in' %}{% endblock %}
 {% block content %}
-<div class="top rise"><a class="btn icon" href="{% url 'shopapp:stock' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Stock in' %}</h1><p>{% t 'Write what came in. Cartons and bags stay sealed until a sale opens them.' %}</p></div></div>
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:stock' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Stock in' %}</h1><p>{% t 'Tap a product to add a carton, bag or crate. Use the minus to take one off.' %}</p></div>
+  <div class="row hide-m"><a class="btn" href="{% url 'shopapp:stock' %}">{% t 'Stock card' %}</a><a class="btn" href="{% url 'shopapp:product_new' %}">{% icon 'plus' %}{% t 'New product' %}</a></div></div>
 {% if not products %}<div class="card glass"><p class="empty">{% t 'Add products first, then take stock in.' %} <a href="{% url 'shopapp:product_new' %}"><b>{% t 'Add product' %}</b></a></p></div>{% else %}
-<form class="card glass rise d1" id="deliver" data-after="{% url 'shopapp:stock_in' %}">
-  <div class="grid3"><label class="field"><span>{% t 'Supplier' %}</span><input name="supplier" maxlength="120"></label>
-    <label class="field"><span>{% t 'Paid by' %}</span><select name="paid_by">{% for v, l in paid_by %}<option value="{{ v }}">{{ l|trw:request }}</option>{% endfor %}</select></label>
-    <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="200"></label></div>
-  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th>{% t 'Packs' %}</th><th>{% t 'Loose units' %}</th><th>{% t 'Price per pack' %}</th><th class="num">{% t 'Amount' %}</th><th></th></tr></thead><tbody id="drows">
-  <tr class="drow"><td><select class="input" style="min-width:170px"><option value="">{% t 'Choose' %}</option>{% for p in products %}<option value="{{ p.pk }}" data-cost="{{ p.buy_price }}" data-size="{{ p.pack_size }}" data-pack="{% if p.packed %}{{ p.pack_name }}{% else %}{{ p.unit_name }}{% endif %}">{{ p.name }}</option>{% endfor %}</select><span class="small muted packlabel"></span></td>
-    <td><input class="input packs" inputmode="numeric" placeholder="0" style="width:84px"></td><td><input class="input units" inputmode="decimal" placeholder="0" style="width:84px"></td><td><input class="input cost" inputmode="numeric" style="width:110px"></td><td class="num amount">0</td><td><button type="button" class="btn sm ghost drop" aria-label="{% t 'Remove' %}">&times;</button></td></tr>
-  </tbody><tfoot><tr><td colspan="4">{% t 'Total' %}</td><td class="num" id="dtotal">0</td><td></td></tr></tfoot></table></div>
-  <div class="spread" style="margin-top:12px"><button type="button" class="btn" id="addrow">{% icon 'plus' %}{% t 'Add a line' %}</button><button class="btn main">{% icon 'check' %}{% t 'Save stock in' %}</button></div>
+<form class="sellgrid" id="deliver" data-after="{% url 'shopapp:stock_in' %}" data-lang="{{ request.lang }}" novalidate>
+  <section class="card glass rise d1">
+    <div class="intools">
+      <label class="infind"><span class="sr">{% t 'Find product' %}</span>{% icon 'search' %}<input id="dfind" class="input" placeholder="{% t 'Search by name or barcode' %}" autocomplete="off" enterkeyhint="search"></label>
+      <button type="button" class="btn" id="dscan">{% icon 'scan' %}<span>{% t 'Scan' %}</span></button>
+      <button type="button" class="btn speak" id="dspeak" aria-pressed="false">{% icon 'mic' %}<span>{% t 'Tap to speak' %}</span></button>
+    </div>
+    <div class="spread" style="margin:10px 0 12px;gap:8px">
+      <div class="seg" role="group" aria-label="{% t 'Count in' %}"><button type="button" class="on" data-mode="pack">{% t 'Cartons, bags, crates' %}</button><button type="button" data-mode="unit">{% t 'Single units' %}</button></div>
+      <p class="small muted" id="dheard" aria-live="polite" style="margin:0"></p>
+    </div>
+    {% if categories %}<div class="row" style="gap:6px;margin-bottom:12px"><button type="button" class="chip on dark" data-cat="all">{% t 'All' %}</button>{% for c in categories %}<button type="button" class="chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}</div>{% endif %}
+    <div class="tiles intiles">
+      {% for p in products %}<div class="tile intile{% if p.low %} low{% endif %}" data-id="{{ p.pk }}" role="button" tabindex="0"><span class="badge"></span><b>{{ p.name }}</b><small class="stock">{% if p.low %}{% t 'Low' %}: {% endif %}{{ p.stock_label }}</small><small class="per">{% if p.packed %}{% t 'Per' %} {{ p.pack_name }} {% t 'of' %} {{ p.pack_size|floatformat:"-3" }}{% else %}{% t 'Per' %} {{ p.unit_name }}{% endif %}</small><button type="button" class="minus" aria-label="{% t 'Take one off' %}">&minus;</button></div>{% endfor %}
+    </div>
+    <p class="small muted" style="margin:10px 0 0" id="dcount"></p>
+  </section>
+  <aside class="cart card glass rise d2" id="dbox">
+    <div class="spread"><h2>{% t 'This delivery' %}</h2><span class="chip"><span id="dlines">0</span>&nbsp;{% t 'products' %}</span></div>
+    <label class="field" style="margin-top:10px"><span>{% t 'Supplier' %}</span><input name="supplier" maxlength="120" placeholder="{% t 'Who brought it' %}"></label>
+    <div class="empty" id="dempty">{% t 'Tap, scan or say the products that came in.' %}</div>
+    <div class="lines" id="drows"></div>
+    <p class="small muted" style="margin:8px 0 0">{% t 'Buying prices come from the last delivery. Tap a line to change it.' %}</p>
+    <div class="pay four" role="radiogroup" aria-label="{% t 'Paid by' %}">
+      {% for v, l in paid_by %}<label><input type="radio" name="paid_by" value="{{ v }}"{% if forloop.first %} checked{% endif %}><span>{{ l|trw:request }}</span></label>{% endfor %}
+    </div>
+    <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="200"></label>
+    <div class="total"><span id="dsum">0 {% t 'products' %}</span><strong>TSh <span id="dtotal">0</span></strong></div>
+    <button class="btn red" id="dsave" style="width:100%" disabled>{% icon 'check' %}{% t 'Save stock in' %}</button>
+  </aside>
+  <div class="dbar" id="dbar"><div><small id="dbarsum">0 {% t 'products' %}</small><strong>TSh <span id="dbartotal">0</span></strong></div><button type="button" class="btn red" id="dbarsave" disabled>{% t 'Save stock in' %}</button></div>
 </form>
-<template id="rowtpl"><tr class="drow"><td><select class="input" style="min-width:170px"><option value="">{% t 'Choose' %}</option>{% for p in products %}<option value="{{ p.pk }}" data-cost="{{ p.buy_price }}" data-size="{{ p.pack_size }}" data-pack="{% if p.packed %}{{ p.pack_name }}{% else %}{{ p.unit_name }}{% endif %}">{{ p.name }}</option>{% endfor %}</select><span class="small muted packlabel"></span></td>
-    <td><input class="input packs" inputmode="numeric" placeholder="0" style="width:84px"></td><td><input class="input units" inputmode="decimal" placeholder="0" style="width:84px"></td><td><input class="input cost" inputmode="numeric" style="width:110px"></td><td class="num amount">0</td><td><button type="button" class="btn sm ghost drop" aria-label="{% t 'Remove' %}">&times;</button></td></tr></template>
+<dialog class="scanbox glass" id="dscanbox"><div class="spread"><b>{% t 'Scan with camera' %}</b><button type="button" class="btn sm ghost" data-close>{% t 'Close' %}</button></div><video playsinline muted></video><p class="small muted" style="margin:8px 0 0">{% t 'Point the camera at the barcode.' %}</p></dialog>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if products %}<script type="application/json" id="products">{{ products_json|safe }}</script><script type="application/json" id="voicewords">{{ voice_json|safe }}</script>{% endif %}{% endblock %}

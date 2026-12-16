@@ -37,6 +37,7 @@ urlpatterns = [
     path("expenses/", views.expenses, name="expenses"),
     path("expenses/<uuid:pk>/void/", views.expense_void, name="expense_void"),
     path("expenses/<uuid:pk>/receipt/", views.expense_receipt, name="expense_receipt"),
+    path("products/<uuid:pk>/photo/", views.product_photo, name="product_photo"),
     path("expenses/saved/<uuid:pk>/remove/", views.saved_remove, name="saved_remove"),
     path("expenses/categories/", views.category_add, name="category_add"),
     path("stock/", views.stock, name="stock"),

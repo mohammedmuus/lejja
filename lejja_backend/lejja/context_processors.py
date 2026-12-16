@@ -8,6 +8,10 @@ from .i18n import tr
 SCRIPT_WORDS = [
     "Could not save. Try again.", "Saved records sent to the server.", "No internet. Saved here and will send when online.",
     "Pick the customer for a sale on credit.", "Add at least one product.",
+    "Listening. Say the product and the number.", "Heard", "No product matched what you said. Try again or tap the product.",
+    "This browser cannot listen. Use Chrome, or tap the products.", "This browser cannot scan with the camera. Use a barcode reader or search.",
+    "The camera could not open.", "No product has this barcode.", "Packs", "Loose units", "Price per pack", "Remove", "at", "products",
+    "Allow the microphone to speak the products.", "Listening", "Tap to stop", "Say it like: katoni ishirini za maji", "Say it like: chupa tatu za soda",
 ]
 
 

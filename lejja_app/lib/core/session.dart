@@ -392,7 +392,18 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 class SessionScope extends InheritedNotifier<Session> {
   const SessionScope({super.key, required Session session, required super.child}) : super(notifier: session);
 
-  static Session of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SessionScope>()!.notifier!;
+  /// The session, with this widget redrawn when the session or the open shop's books change, so a sale, a stock in or a
+  /// sync shows on every screen at once.
+  static Session of(BuildContext context) {
+    context.dependOnInheritedWidgetOfExactType<BooksScope>();
+    return context.dependOnInheritedWidgetOfExactType<SessionScope>()!.notifier!;
+  }
 
   static Session read(BuildContext context) => context.getInheritedWidgetOfExactType<SessionScope>()!.notifier!;
+}
+
+/// Carries the open shop's books so screens redraw when they change. It sits above the navigator, so pushed pages such as
+/// Stock in and the stock card follow the same changes as the tabs.
+class BooksScope extends InheritedNotifier<Books> {
+  const BooksScope({super.key, required Books? books, required super.child}) : super(notifier: books);
 }

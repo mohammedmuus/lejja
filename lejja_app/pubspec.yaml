@@ -21,6 +21,8 @@ dependencies:
   path: ^1.9.1
   image_picker: ^1.2.1
   mobile_scanner: ^7.1.2
+  speech_to_text: ^7.3.0
+  print_bluetooth_thermal: ^1.2.2
   freerasp: ^9.1.0
 
 dev_dependencies:

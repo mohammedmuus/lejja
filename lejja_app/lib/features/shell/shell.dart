@@ -82,6 +82,14 @@ class _ShellState extends State<Shell> {
               bottom: false,
               child: Column(children: [
                 _TopBar(books: books),
+                SizedBox(
+                  height: 2,
+                  child: AnimatedOpacity(
+                    opacity: books.syncing ? 1 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: LinearProgressIndicator(minHeight: 2, backgroundColor: Colors.transparent, color: Pal.of(context).redText),
+                  ),
+                ),
                 if (books.readOnly) _Banner(text: t('Your plan has ended, so the shop is read only. Pay for the plan to keep recording sales.')),
                 if (books.refused.isNotEmpty) _Refused(books: books),
                 Expanded(child: IndexedStack(index: index, children: [for (final tab in tabs) tab.screen])),

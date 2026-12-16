@@ -76,3 +76,38 @@ def line_chart(labels, series, future=None, title=""):
             out.append(f'<circle class="dot {cls}" cx="{x(len(values) - 1):.1f}" cy="{y(values[-1]):.1f}" r="3.4"/>')
     out.append("</svg>")
     return mark_safe("".join(out))
+
+
+def spark(values, labels=(), title="", empty=""):
+    """
+    A small line with a soft fill, for summary cards. The SVG only holds the line, drawn to the card's width at a fixed
+    height; the time labels are ordinary text under it, so they keep their size on any screen. With nothing to show yet,
+    a short note sits on a flat base line instead.
+    """
+    values = list(values or [0])
+    if len(values) < 2:
+        values = [0] + values
+    w, h, pad = 300, 60, 3
+    top = max(max(values), 1)
+    n = len(values) - 1
+
+    def x(i):
+        return w * i / n
+
+    def y(v):
+        return pad + (h - 2 * pad) * (1 - v / top)
+
+    line = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(values))
+    area = f"0,{h} {line} {w},{h}"
+    nothing = not any(values)
+    out = [f'<div class="spark{" none" if nothing else ""}" role="img" aria-label="{escape(title)}">',
+           f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">',
+           f'<polygon class="area" points="{area}"/><polyline class="ln" points="{line}"/></svg>']
+    if nothing and empty:
+        out.append(f'<span class="spark-note">{escape(empty)}</span>')
+    labels = list(labels)
+    if labels:
+        picks = sorted({0, len(labels) // 3, 2 * len(labels) // 3, len(labels) - 1})
+        out.append('<div class="spark-ax">' + "".join(f"<span>{escape(labels[i])}</span>" for i in picks) + "</div>")
+    out.append("</div>")
+    return mark_safe("".join(out))

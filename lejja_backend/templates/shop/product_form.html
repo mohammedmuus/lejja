@@ -3,7 +3,7 @@
 {% block content %}
 {% with d=data p=product %}
 <div class="top rise"><a class="btn icon" href="{% if p %}{% url 'shopapp:product' p.pk %}{% else %}{% url 'shopapp:stock' %}{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% if p %}{{ p.name }}{% else %}{% t 'Add product' %}{% endif %}</h1><p>{% t 'How you buy it, how you sell it, and the prices.' %}</p></div></div>
-<form method="post" id="productform" class="cols">{% csrf_token %}
+<form method="post" id="productform" class="cols" enctype="multipart/form-data">{% csrf_token %}
   <section class="card glass rise d1">
     <div class="grid2">
       <label class="field"><span>{% t 'Name' %}</span><input name="name" required maxlength="120" value="{% if d %}{{ d.name }}{% elif p %}{{ p.name }}{% endif %}"></label>
@@ -25,6 +25,15 @@
     </div>
   </section>
   <section class="card glass rise d2">
+    <div class="label" style="margin-bottom:8px">{% t 'How it will look when selling' %}</div>
+    <div class="pvtiles" data-preview>
+      <div class="tile"><b data-pv-name>{% if p %}{{ p.name }}{% else %}{% t 'Product' %}{% endif %}</b><small>{% t 'Retail' %}, <span data-pv-unit></span></small><strong data-pv-retail>0</strong></div>
+      <div class="tile packonly"><b data-pv-name>{% if p %}{{ p.name }}{% else %}{% t 'Product' %}{% endif %}</b><small>{% t 'Wholesale' %}, <span data-pv-pack></span></small><strong data-pv-whole>0</strong></div>
+    </div>
+    <div class="photorow">
+      <span class="photo">{% if p and p.photo %}<img src="{% url 'shopapp:product_photo' p.pk %}" alt="{{ p.name }}">{% else %}{% icon 'box' 22 %}{% endif %}</span>
+      <label class="field" style="flex:1;margin:0"><span>{% t 'Product photo' %}</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="input"></label>
+    </div>
     <label class="check"><input type="checkbox" name="sells_retail" {% if not p or p.sells_retail %}checked{% endif %}><span><b>{% t 'Sold retail' %}</b><small>{% t 'By the unit to walk-in customers' %}</small></span></label>
     <label class="check"><input type="checkbox" name="sells_wholesale" {% if not p or p.sells_wholesale %}checked{% endif %}><span><b>{% t 'Sold wholesale' %}</b><small>{% t 'By the pack to other shops' %}</small></span></label>
     {% if p %}<label class="check"><input type="checkbox" name="active" {% if p.active %}checked{% endif %}><span><b>{% t 'Shown on the sell screen' %}</b><small>{% t 'Hide products you no longer sell. Their history stays.' %}</small></span></label>{% endif %}
@@ -34,7 +43,7 @@
     </div>
     {% if not p %}<div class="label" style="margin:4px 0 8px">{% t 'Stock you have now' %}</div>
     <div class="grid2"><label class="field packonly"><span>{% t 'Sealed packs' %}</span><input name="sealed" inputmode="numeric" placeholder="0"></label><label class="field"><span>{% t 'Loose units' %}</span><input name="loose" inputmode="decimal" placeholder="0"></label></div>{% endif %}
-    <div class="row end"><button class="btn main">{% icon 'check' %}{% t 'Save product' %}</button></div>
+    <div class="row end"><button class="btn red">{% icon 'check' %}{% t 'Save product' %}</button></div>
   </section>
 </form>
 {% endwith %}

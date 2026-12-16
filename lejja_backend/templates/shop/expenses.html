@@ -2,10 +2,10 @@
 {% block page_title %}{% t 'Expenses' %}{% endblock %}
 {% block content %}
 <div class="top rise"><div class="grow"><h1>{% t 'Expenses' %}</h1><p>{% t 'Every shilling spent goes straight into profit and loss.' %}</p></div></div>
-<div class="stats two rise d1">
-  <div class="stat dark"><small>{% t 'Today' %}</small><strong>TSh {{ total_today|tsh }}</strong></div>
-  <div class="stat glass"><small>{% t 'This month' %}</small><strong>{{ total_month|tsh }}</strong></div>
-</div>
+<section class="card glass monthcard rise d1">
+  <div><small class="muted">{% t 'Spent this month so far' %}</small><strong>TSh {{ total_month|tsh }}</strong><em class="muted small">{{ month_entries }} {% t 'entries' %}, {% t 'today' %} {{ total_today|tsh }}</em></div>
+  <div class="mbars">{% for r in month_split %}<div class="mbar"><span>{{ r.category__name|default:'-'|trw:request }}</span><i><b style="width:{{ r.pct }}%"></b></i><em>{{ r.s|tsh }}</em></div>{% empty %}<p class="muted small">{% t 'No expenses yet.' %}</p>{% endfor %}</div>
+</section>
 <div class="cols">
   <section class="card glass rise d2">
     <h2 style="margin-bottom:12px">{% t 'Add expense' %}</h2>
@@ -21,7 +21,7 @@
       </div>
       <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="160" placeholder="{% t 'Note, for example boda to Kariakoo' %}"></label>
       <label class="check"><input type="checkbox" name="save_item"><span><b>{% t 'Save for one tap next time' %}</b><small>{% t 'The note becomes the name.' %}</small></span></label>
-      <div class="row end" style="margin-top:10px"><button class="btn main">{% icon 'check' %}{% t 'Save expense' %}</button></div>
+      <div class="row end" style="margin-top:10px"><button class="btn red">{% icon 'check' %}{% t 'Save expense' %}</button></div>
     </form>
   </section>
   <section class="card glass rise d3">

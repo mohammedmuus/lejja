@@ -85,6 +85,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final s = (_data?['summary'] as Map<String, dynamic>?) ?? const {};
     final top = (_data?['top'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
     final owing = (_data?['owing'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+    final points = (_data?['points'] as List? ?? const []).map((e) => '$e').toList();
+    final trend = (_data?['trend'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+    final stock = (_data?['stock'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+    final cmp = (_data?['compare'] as Map?)?.cast<String, dynamic>() ?? const {};
     final local = books.dayFigures(DateTime.now());
     final all = _channel == 'all';
     final (start, end) = _range();
@@ -134,6 +138,51 @@ class _ReportsScreenState extends State<ReportsScreen> {
             Stat(label: t('Expenses'), value: money(s['expenses'])),
             Stat(label: t('Debts paid back'), value: money(s['collected'])),
           ]),
+          if (points.isNotEmpty)
+            Section(
+              title: t('Key points'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var i = 0; i < points.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: 20, child: Text('${i + 1}.', style: TextStyle(fontWeight: FontWeight.w700, color: p.strong))),
+                      Expanded(child: Text(points[i], style: TextStyle(fontSize: 13, height: 1.4, color: p.strong))),
+                    ]),
+                  ),
+              ]),
+            ),
+          if (trend.length > 1)
+            Section(
+              title: t('Last six months'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Spark(values: [for (final x in trend) toNum(x['net'])], labels: [for (final x in trend) '${x['label']}'], height: 70),
+                const SizedBox(height: 8),
+                Row(children: [
+                  for (final key in const ['net', 'net_profit'])
+                    if (cmp[key] is Map)
+                      Expanded(
+                        child: Text(
+                          '${key == 'net' ? t('Net sales') : t('Net profit')}: ${(cmp[key] as Map)['pct'] == null ? '-' : '${toNum((cmp[key] as Map)['pct']) > 0 ? '+' : ''}${(cmp[key] as Map)['pct']}%'}',
+                          style: TextStyle(fontSize: 12, color: toNum((cmp[key] as Map)['diff']) < 0 ? p.redText : p.muted),
+                        ),
+                      ),
+                ]),
+              ]),
+            ),
+          if (stock.isNotEmpty)
+            Section(
+              title: t('Stock position'),
+              child: Column(children: [
+                for (final r in stock.take(8))
+                  Line(
+                    title: '${r['name']}',
+                    subtitle: '${r['stock']}, ${t('Days left')}: ${r['days_left'] ?? '-'}',
+                    trailing: Text(t('${r['action']}'),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: r['action'] == 'Reorder now' ? p.redText : p.muted)),
+                  ),
+              ]),
+            ),
           Section(
             title: t('Profit and loss'),
             child: Column(children: [

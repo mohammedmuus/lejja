@@ -179,3 +179,33 @@ def void_move(move, reason, by=None):
     move.voided = True
     move.save(update_fields=["voided"])
     return _move(p, "void", packs=-move.packs, units=-move.units, by=by, ref=move.ref, reason=reason)
+
+
+FILTERS = {"sales": ("sale", "return", "open"), "in": ("in",), "adjust": ("adjust", "count", "void")}
+
+
+def card_figures(product, days=30):
+    """The numbers at the top of a stock card: what is on the shelf, what it is worth, how fast it sells and how long it lasts."""
+    from datetime import timedelta
+
+    from django.db.models import Sum
+
+    from sales.models import SaleLine
+
+    size = product.pack_size if product.packed and product.pack_size else Decimal(1)
+    units = product.units_total
+    since = timezone.now() - timedelta(days=days)
+    sold_units = Decimal(0)
+    for row in (SaleLine.objects.filter(product=product, sale__voided_at__isnull=True, sale__created_at__gte=since)
+                .values("mode").annotate(q=Sum("qty"))):
+        sold_units += (row["q"] or 0) * (size if row["mode"] == "pack" else 1)
+    per_day = sold_units / days
+    days_left = int(units / per_day) if per_day > 0 and units > 0 else None
+    open_left = product.loose if product.packed else None
+    return {
+        "units": units, "unit_name": product.unit_name, "sealed": product.sealed, "loose": product.loose,
+        "open_left": open_left, "open_pct": int(min(100, product.loose * 100 / size)) if product.packed and size else 0,
+        "value_cost": int(units * (product.avg_cost or 0)), "value_sale": int(units * product.retail_price),
+        "sold_units": sold_units, "sold_packs": (sold_units / size) if product.packed else None, "days_left": days_left,
+        "alert": product.alert_level, "low": product.low,
+    }

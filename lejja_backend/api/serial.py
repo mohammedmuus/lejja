@@ -12,7 +12,7 @@ def product(p):
         "pack_size": str(p.pack_size), "buy_price": p.buy_price, "retail_price": p.retail_price, "wholesale_price": p.wholesale_price,
         "sells_retail": p.sells_retail, "sells_wholesale": p.sells_wholesale, "barcode": p.barcode, "alert_level": str(p.alert_level),
         "sealed": p.sealed, "loose": str(p.loose), "avg_cost": str(round(p.avg_cost, 2)), "sold_count": p.sold_count, "active": p.active,
-        "stock_label": p.stock_label, "low": p.low, "updated_at": when(p.updated_at),
+        "stock_label": p.stock_label, "low": p.low, "photo": bool(p.photo), "updated_at": when(p.updated_at),
     }
 
 

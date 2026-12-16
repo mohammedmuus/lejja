@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from audit.utils import client_ip, log
 from lejja.i18n import tr
 from lejja.ratelimit import over_limit
+from reports.charts import spark
 from siteconfig import policies
 from siteconfig.models import ContactMessage, PlatformSettings, SiteSettings
 
@@ -38,6 +39,8 @@ def home(request):
             messages.error(request, tr("Please check the details and try again.", request.lang))
     sent = request.GET.get("sent") == "1"
     return render(request, "site/home.html", {"form": form, "stamp": contact_stamp(), "sent": sent, "price": PlatformSettings.load().monthly_price,
+                                              "hero_spark": spark([0, 64, 150, 310, 420, 610, 770, 905, 1010, 1180, 1300, 1420, 1486],
+                                                                  ["06:00", "09:00", "13:00", "18:00"], tr("Sales today", request.lang)),
                                               "trial_days": PlatformSettings.load().trial_days})
 
 

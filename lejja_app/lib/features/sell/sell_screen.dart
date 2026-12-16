@@ -6,8 +6,11 @@ import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/i18n.dart';
 import '../../core/layout.dart';
+import '../../core/listen.dart';
+import '../../core/printer.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/voice_reader.dart';
 import '../../core/widgets.dart';
 import '../stock/product_form.dart';
 import 'quotations_screen.dart';
@@ -39,11 +42,71 @@ class _SellScreenState extends State<SellScreen> {
   String _channel = 'retail';
   String _cat = '';
   bool _started = false;
+  final _listen = Listener1();
 
   @override
   void dispose() {
+    _listen.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  /// "chupa tatu za soda", "sugar two kilos": each product heard is added to the sale.
+  Future<void> _speak() async {
+    final books = SessionScope.read(context).books!;
+    await _listen.once(context, (heard) {
+      if (!mounted) return;
+      final reader = VoiceReader(books.voice, books.products.where((p) => p['active'] != false).toList());
+      var found = <Heard>[];
+      for (final text in heard) {
+        found = reader.read(text);
+        if (found.isNotEmpty) break;
+      }
+      if (found.isEmpty) {
+        say(context, t('No product matched what you said. Try again or tap the product.'), error: true);
+        return;
+      }
+      for (final h in found) {
+        final p = h.product;
+        var count = h.qty;
+        // A whole carton said in a retail sale is sold as its single units.
+        if (_channel == 'retail' && p['kind'] == 'pack' && h.unit != null && VoiceReader.packUnits.contains(h.unit)) {
+          count = count * (toNum(p['pack_size']) == 0 ? 1 : toNum(p['pack_size']));
+        }
+        _addQty(p, count);
+      }
+      say(context, found.map((h) => '${qty(h.qty)} ${h.product['name']}').join(', '));
+    }, changed: () {
+      if (mounted) setState(() {});
+    });
+    if (mounted) setState(() {});
+  }
+
+  void _addQty(Map<String, dynamic> p, num count) {
+    final mode = _channel == 'wholesale' && p['kind'] == 'pack' ? 'pack' : 'unit';
+    setState(() => (_cart['${p['id']}'] ??= CartLine(p, mode, _price(p))).qty += count);
+  }
+
+  /// Sales today added up hour by hour from 6 in the morning, for the small line.
+  ({List<num> values, List<String> labels}) _hours(Books books, DateTime now) {
+    final totals = <int, num>{};
+    for (final s in books.salesOn(now)) {
+      if (s['voided'] == true) continue;
+      final at = parseTime(s['at'])?.toLocal();
+      if (at == null) continue;
+      final h = at.hour < 6 ? 6 : at.hour;
+      totals[h] = (totals[h] ?? 0) + toNum(s['total']);
+    }
+    final last = now.hour < 7 ? 7 : now.hour;
+    num running = 0;
+    final values = <num>[];
+    final labels = <String>[];
+    for (var h = 6; h <= last; h++) {
+      running += totals[h] ?? 0;
+      values.add(running);
+      labels.add('${h.toString().padLeft(2, '0')}:00');
+    }
+    return (values: values, labels: labels);
   }
 
   int _price(Map<String, dynamic> p) => toInt(_channel == 'wholesale' ? p['wholesale_price'] : p['retail_price']);
@@ -96,21 +159,29 @@ class _SellScreenState extends State<SellScreen> {
           Text(t('Sell'), style: Theme.of(context).textTheme.headlineMedium),
           Text(dayLong(today), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 12),
-          StatGrid(children: [
-            Stat(label: t('Sales today'), value: 'TSh ${money(f['net'])}', note: '${money(f['count'])} ${t('sales')}', dark: true),
-            Stat(label: t('Cash'), value: money(f['cash']), note: 'M-Pesa ${money(f['mpesa'])}'),
-            Stat(label: t('On credit'), value: money(f['credit']), note: '${t('Bank')} ${money(f['bank'])}'),
-            if (books.may('profit')) Stat(label: t('Profit'), value: money(f['profit'])),
-          ]),
+          _TodayCard(
+            total: f['net'],
+            spark: _hours(books, today),
+            figures: [
+              if (books.may('profit')) (t('Profit'), money(f['profit']), false),
+              (t('Cash'), money(f['cash']), false),
+              ('M-Pesa', money(f['mpesa']), false),
+              ('${money(f['count'])} ${t('sales')}', '${books.products.where((p) => p['active'] != false && Books.isLow(p)).length} ${t('low')}',
+                  books.products.any((p) => p['active'] != false && Books.isLow(p))),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(
               child: TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(hintText: t('Search or scan the item'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
+                decoration: InputDecoration(hintText: t('Search or say the item'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
               ),
             ),
             const SizedBox(width: 8),
+            IconBox(icon: _listen.listening ? Icons.stop_rounded : Icons.mic_none_rounded, label: t('Speak'), onTap: _speak, size: 46),
+            const SizedBox(width: 6),
             IconBox(icon: Icons.qr_code_scanner_rounded, label: t('Scan barcode'), onTap: _scan, size: 46),
           ]),
           const SizedBox(height: 10),
@@ -172,6 +243,13 @@ class _SellScreenState extends State<SellScreen> {
           ),
         ],
       ),
+      if (_listen.listening)
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: MediaQuery.paddingOf(context).bottom + (_cart.isEmpty ? 84 : 150),
+          child: ListeningPanel(listener: _listen, hint: t('Say it like: chupa tatu za soda'), onStop: _listen.stop),
+        ),
       if (_cart.isNotEmpty)
         Positioned(
           left: 14,
@@ -200,6 +278,7 @@ class _SellScreenState extends State<SellScreen> {
 
   Future<void> _checkout(Books books) async {
     final saved = await showModalBottomSheet<String>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       builder: (_) => _CartSheet(books: books, cart: _cart, channel: _channel),
@@ -294,13 +373,20 @@ class _CartSheetState extends State<_CartSheet> {
     final lines = widget.cart.values.where((l) => l.qty > 0).map((l) => {'product': l.product['id'], 'mode': l.mode, 'qty': '${l.qty}', 'price': l.price}).toList();
     if (lines.isEmpty) return;
     setState(() => _busy = true);
-    await books.record('sale', {
+    final id = await books.record('sale', {
       'lines': lines,
       'channel': widget.channel,
       'method': _method,
-      'customer': _method == 'credit' ? _customer : null,
+      'customer': _customer,
       'discount': toInt(_discount.text),
     });
+    if (books.shop['print_after_sale'] != false) {
+      // Prints on the shop's Bluetooth printer when one is chosen on this phone; the sale is saved either way.
+      final sale = books.sales.where((s) => s['id'] == id).firstOrNull;
+      if (sale != null && await ReceiptPrinter.saved() != null) {
+        ReceiptPrinter.receipt(books.shop, sale);
+      }
+    }
     if (mounted) Navigator.pop(context, 'sale');
   }
 
@@ -348,13 +434,13 @@ class _CartSheetState extends State<_CartSheet> {
     final p = Pal.of(context);
     final discount = toInt(_discount.text).clamp(0, _subtotal);
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + 20),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(t('This sale'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .35),
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .3),
             child: ListView(shrinkWrap: true, children: [
               for (final l in widget.cart.values)
                 Line(
@@ -382,13 +468,14 @@ class _CartSheetState extends State<_CartSheet> {
             value: _method,
             onChanged: (v) => setState(() => _method = v),
           ),
-          if (_method == 'credit') ...[
+          if (books.customers.isNotEmpty) ...[
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
+            DropdownButtonFormField<String?>(
               initialValue: _customer,
               isExpanded: true,
               decoration: InputDecoration(labelText: t('Customer')),
               items: [
+                DropdownMenuItem<String?>(value: null, child: Text(t('Walk-in customer'))),
                 for (final c in books.customers.where((c) => c['active'] != false))
                   DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}  (${money(c['owed'])})', overflow: TextOverflow.ellipsis)),
               ],
@@ -396,11 +483,47 @@ class _CartSheetState extends State<_CartSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          MainButton(label: t('Record sale'), icon: Icons.check_rounded, busy: _busy, onTap: _subtotal > 0 ? _save : null),
+          MainButton(label: t('Record sale'), red: true, icon: Icons.check_rounded, busy: _busy, onTap: _subtotal > 0 ? _save : null),
           const SizedBox(height: 8),
           SoftButton(label: t('Make invoice'), icon: Icons.request_quote_outlined, onTap: _subtotal > 0 && !_busy ? _quote : null),
         ]),
       ),
+    );
+  }
+}
+
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.total, required this.spark, required this.figures});
+
+  final Object? total;
+  final ({List<num> values, List<String> labels}) spark;
+  final List<(String, String, bool)> figures;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Glass(
+      blur: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('Sales today'), style: Theme.of(context).textTheme.bodySmall),
+        Text('TSh ${money(total as num?)}', style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 8),
+        Spark(values: spark.values, labels: spark.labels, height: 46),
+        Divider(height: 18, color: p.line),
+        Row(children: [
+          for (var i = 0; i < figures.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(figures[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: p.muted)),
+                Text(figures[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Jakarta', fontWeight: FontWeight.w700, fontSize: 13.5, color: figures[i].$3 ? p.redText : p.strong)),
+              ]),
+            ),
+          ],
+        ]),
+      ]),
     );
   }
 }

@@ -1,13 +1,41 @@
 {% extends "shop/base.html" %}
-{% block page_title %}{% t 'Download' %}{% endblock %}
+{% block page_title %}{% t 'Download a report' %}{% endblock %}
 {% block content %}
-<div class="top rise"><a class="btn icon" href="{% url 'shopapp:reports' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Download reports' %}</h1><p>{% t 'Branded PDF to print or share, or Excel with filters and totals.' %}</p></div></div>
-<form method="get" action="{% url 'shopapp:report_file' %}" class="card glass rise d1" style="max-width:760px">
-  <div class="field"><span>{% t 'Report' %}</span><div class="seg">
-    <label><input type="radio" name="kind" value="summary" checked><span>{% t 'Summary' %}</span></label><label><input type="radio" name="kind" value="retail"><span>{% t 'Retail' %}</span></label><label><input type="radio" name="kind" value="wholesale"><span>{% t 'Wholesale' %}</span></label><label><input type="radio" name="kind" value="combined"><span>{% t 'Combined' %}</span></label></div>
-    <small class="muted">{% t 'The summary covers up to 12 months. Retail, wholesale and combined reports cover up to 1 month, counted from the first date.' %}</small></div>
-  <div class="grid2"><label class="field"><span>{% t 'From' %}</span><input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label><label class="field"><span>{% t 'To' %}</span><input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label></div>
-  <div class="field"><span>{% t 'Language' %}</span><div class="seg"><label><input type="radio" name="lang" value="en" {% if lang == 'en' %}checked{% endif %}><span>English</span></label><label><input type="radio" name="lang" value="sw" {% if lang == 'sw' %}checked{% endif %}><span>Kiswahili</span></label></div></div>
-  <div class="row end"><button class="btn" name="format" value="xlsx">{% icon 'download' %}Excel</button><button class="btn main" name="format" value="pdf">{% icon 'download' %}PDF</button></div>
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:reports' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Download a report' %}</h1><p>{% t 'Pick the report, the period and the language. Check what is inside, then download.' %}</p></div></div>
+<form method="get" action="{% url 'shopapp:report_file' %}" class="dlgrid rise d1" data-download>
+  <div>
+    <h2 class="steph"><span>1</span>{% t 'Which report?' %}</h2>
+    <div class="kindcards">{% for key, title, sw, text in kinds %}<label class="kindcard"><input type="radio" name="kind" value="{{ key }}" {% if forloop.first %}checked{% endif %} data-title="{{ title|trw:request }}"><span><b>{{ title|trw:request }}</b><i>{{ sw }}</i><small>{{ text|trw:request }}</small></span></label>{% endfor %}</div>
+    <h2 class="steph"><span>2</span>{% t 'Which period?' %}</h2>
+    <div class="row" style="gap:8px">
+      <div class="seg" data-period-size><button type="button" data-size="day">{% t 'Day' %}</button><button type="button" data-size="week">{% t 'Week' %}</button><button type="button" class="on" data-size="month">{% t 'Month' %}</button></div>
+      <div class="periodnav card glass"><button type="button" class="btn sm ghost" data-shift="-1" aria-label="{% t 'Previous' %}">&lsaquo;</button><b data-period-label></b><button type="button" class="btn sm ghost" data-shift="1" aria-label="{% t 'Next' %}">&rsaquo;</button></div>
+    </div>
+    <input type="hidden" name="from" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ end|date:'Y-m-d' }}">
+    <h2 class="steph"><span>3</span>{% t 'Language and file' %}</h2>
+    <div class="row" style="gap:8px">
+      <div class="seg"><label><input type="radio" name="lang" value="en" {% if lang == 'en' %}checked{% endif %}><span>English</span></label><label><input type="radio" name="lang" value="sw" {% if lang == 'sw' %}checked{% endif %}><span>Kiswahili</span></label></div>
+      <div class="seg"><label><input type="radio" name="format" value="pdf" checked><span>PDF</span></label><label><input type="radio" name="format" value="xlsx"><span>Excel</span></label></div>
+    </div>
+  </div>
+  <aside class="card glass youget">
+    <small class="muted">{% t 'You will get' %}</small>
+    <b data-out-title></b><span class="small" data-out-period></span>
+    <ul class="small" data-out-list>
+      <li data-for="summary">{% t 'Profit and loss, with the period before' %}</li><li data-for="summary">{% t 'Expenses by category' %}</li><li data-for="summary combined">{% t 'Stock and what customers owe' %}</li>
+      <li data-for="retail wholesale combined">{% t 'Daily overview with payment methods' %}</li><li data-for="retail wholesale combined">{% t 'Daily close, cash counted against expected' %}</li>
+      <li data-for="retail wholesale combined">{% t 'Products sold each day and how they were paid' %}</li><li data-for="retail wholesale combined">{% t 'Stock movement, loose units' %}</li>
+    </ul>
+    <p class="small muted" data-out-note>{% t 'PDF to print, Excel with filters on every table.' %}</p>
+    <button class="btn red" style="width:100%">{% icon 'download' %}{% t 'Download' %}</button>
+  </aside>
 </form>
+<section class="card glass rise d2" style="margin-top:14px"><div class="spread" style="margin-bottom:8px"><h2>{% t 'Recent downloads' %}</h2></div>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Report' %}</th><th>{% t 'Period' %}</th><th class="hide-m">{% t 'Language' %}</th><th class="hide-m">{% t 'File' %}</th><th class="hide-m">{% t 'By' %}</th><th></th></tr></thead><tbody>
+  {% for d in recent %}<tr><td>{% for key, title, sw, text in kinds %}{% if key == d.kind %}{{ title|trw:request }}{% endif %}{% endfor %}</td><td class="nowrap">{% day d.start '%d %b' %} {% t 'to' %} {% day d.end '%d %b %Y' %}</td>
+    <td class="hide-m">{% if d.lang == 'sw' %}Kiswahili{% else %}English{% endif %}</td><td class="hide-m">{% if d.fmt == 'xlsx' %}Excel{% else %}PDF{% endif %}</td><td class="hide-m">{{ d.by|default:'' }}, {% day d.created_at '%d %b' %}</td>
+    <td class="num"><a class="btn sm" href="{% url 'shopapp:report_file' %}?kind={{ d.kind }}&from={{ d.start|date:'Y-m-d' }}&to={{ d.end|date:'Y-m-d' }}&lang={{ d.lang }}&format={{ d.fmt }}">{% t 'Download again' %}</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'No downloads yet.' %}</td></tr>{% endfor %}
+  </tbody></table></div>{% with page=recent %}{% include "partials/pages.html" %}{% endwith %}
+</section>
 {% endblock %}

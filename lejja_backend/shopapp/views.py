@@ -18,9 +18,9 @@ from audit.utils import log
 from billing import services as billing
 from billing.models import METHODS as PAY_METHODS, PlanPayment
 from cashbook.models import NOTES, DayClose
-from cashbook.services import expected
+from cashbook.services import bounds, expected
 from credit import services as credit
-from credit.models import KINDS as CUSTOMER_KINDS, Customer
+from credit.models import KINDS as CUSTOMER_KINDS, Customer, Payment
 from expenses.models import PAID_FROM, Category, Expense, SavedExpense
 from lejja.i18n import tr
 from lejja.ratelimit import over_limit
@@ -123,7 +123,7 @@ def sell(request):
     shop, member = request.shop, request.member
     products = list(Product.objects.filter(shop=shop, active=True).order_by("-sold_count", "name"))
     categories = sorted({p.category for p in products if p.category})
-    customers = Customer.objects.filter(shop=shop, active=True) if member.may("credit") else Customer.objects.none()
+    customers = Customer.objects.filter(shop=shop, active=True) if (member.may("credit") or member.may("customers")) else Customer.objects.none()
     today = timezone.localdate()
     start = timezone.now() - timedelta(days=1)
     recent = Sale.objects.filter(shop=shop, created_at__gte=start).select_related("by", "customer").prefetch_related("lines")[:12]
@@ -132,7 +132,13 @@ def sell(request):
         messages.success(request, f"{_t(request, 'Sale saved. Stock and profit updated.')} #{request.GET['sold'][:8]}")
         return redirect("shopapp:sell")
     channel = "wholesale" if shop.sells == "wholesale" else "retail"
+    from reports.charts import spark
+    from voice.services import as_data
+
+    hours = figures.hourly_today(shop)
     return render(request, "shop/sell.html", {
+        "spark": spark(hours["values"], hours["labels"], _t(request, "Sales today"), _t(request, "No sales yet today.")), "low_count": sum(1 for p in products if p.low),
+        "voice_json": json.dumps(as_data()), "can_expense": member.may("expenses"), "can_stock": member.may("stock"), "can_customers": member.may("customers"),
         "products": products, "products_json": json.dumps([serial.product(p) for p in products]), "categories": categories,
         "customers": customers, "recent": recent, "cards": cards, "channel": channel, "today": today, "can_profit": member.may("profit"), "can_credit": member.may("credit"),
         "open_quotes": Quotation.objects.filter(shop=shop, state="open").count(),
@@ -205,7 +211,6 @@ def sales_list(request):
     qs = Sale.objects.filter(shop=request.shop).select_related("by", "customer")
     day = parse_date(request.GET.get("day", ""))
     if day:
-        from cashbook.services import bounds
 
         a, b = bounds(day)
         qs = qs.filter(created_at__gte=a, created_at__lt=b)
@@ -243,8 +248,15 @@ def expenses(request):
     a, b = bounds(today)
     month_start = today.replace(day=1)
     total_today = Expense.objects.filter(shop=shop, voided_at__isnull=True, created_at__gte=a, created_at__lt=b).aggregate(s=Sum("amount"))["s"] or 0
-    total_month = Expense.objects.filter(shop=shop, voided_at__isnull=True, created_at__gte=bounds(month_start)[0]).aggregate(s=Sum("amount"))["s"] or 0
+    month_qs = Expense.objects.filter(shop=shop, voided_at__isnull=True, created_at__gte=bounds(month_start)[0])
+    total_month = month_qs.aggregate(s=Sum("amount"))["s"] or 0
+    month_entries = month_qs.count()
+    month_split = list(month_qs.values("category__name").annotate(s=Sum("amount")).order_by("-s")[:6])
+    top = month_split[0]["s"] if month_split else 0
+    for row in month_split:
+        row["pct"] = round(row["s"] * 100 / top) if top else 0
     return render(request, "shop/expenses.html", {
+        "month_split": month_split, "month_entries": month_entries, "month_start": month_start,
         "categories": categories, "saved": SavedExpense.objects.filter(shop=shop).select_related("category"), "page": paginate(request, qs),
         "paid_from": PAID_FROM, "total_today": total_today, "total_month": total_month,
     })
@@ -281,6 +293,34 @@ def expense_receipt(request, pk):
     return response
 
 
+def product_photo(request, pk):
+    """A product's photo, only for people of the shop."""
+    item = get_object_or_404(Product, pk=pk, shop=request.shop)
+    if not item.photo:
+        raise Http404()
+    response = FileResponse(item.photo.open("rb"))
+    response["Cache-Control"] = "private, max-age=3600"
+    response["Content-Disposition"] = "inline"
+    return response
+
+
+def _save_photo(request, product_id):
+    """Keeps the photo sent with the product form, after checking it is a real image."""
+    upload = request.FILES.get("photo")
+    if not upload:
+        return
+    item = Product.objects.filter(shop=request.shop, pk=product_id).first()
+    if item is None:
+        return
+    try:
+        validate_image(upload)
+    except Exception as error:  # noqa: BLE001 - the validator explains what is wrong
+        messages.error(request, _t(request, str(getattr(error, "message", error))))
+        return
+    item.photo = upload
+    item.save(update_fields=["photo", "updated_at"])
+
+
 # Stock
 def stock(request):
     shop = request.shop
@@ -304,11 +344,18 @@ def stock(request):
 
 
 def stock_in(request):
-    products = Product.objects.filter(shop=request.shop, active=True).order_by("name")
+    """Deliveries go in the way products are sold: tap, scan or speak, then check the lines and pay the supplier."""
+    from voice.services import as_data
+
+    products = list(Product.objects.filter(shop=request.shop, active=True).order_by("-sold_count", "name"))
     if request.GET.get("received"):
         messages.success(request, f"{_t(request, 'Stock received.')} {request.GET['received'][:20]}")
         return redirect("shopapp:stock")
-    return render(request, "shop/stock_in.html", {"products": products, "paid_by": [("cash", "Cash"), ("mpesa", "M-Pesa"), ("bank", "Bank"), ("owe", "Owe the supplier")]})
+    return render(request, "shop/stock_in.html", {
+        "products": products, "products_json": json.dumps([serial.product(p) for p in products]),
+        "voice_json": json.dumps(as_data()), "categories": sorted({p.category for p in products if p.category}),
+        "paid_by": [("cash", "Cash"), ("mpesa", "M-Pesa"), ("bank", "Bank"), ("owe", "Owe the supplier")],
+    })
 
 
 def product_form(request, pk=None):
@@ -327,6 +374,7 @@ def product_form(request, pk=None):
         data["id"] = str(product.pk) if product else str(uuid.uuid4())
         ok, extra = run(request, "product", data, "Product saved.")
         if ok:
+            _save_photo(request, extra.get("product", data["id"]))
             return redirect("shopapp:product", pk=extra.get("product", data["id"]))
         product_data = data
     else:
@@ -352,28 +400,84 @@ def product(request, pk):
             except ops.OpError as error:
                 messages.error(request, _t(request, str(error)))
         return redirect("shopapp:product", pk=item.pk)
+    from stock.services import FILTERS, card_figures
+
     moves = StockMove.objects.filter(product=item).select_related("by", "product")
-    return render(request, "shop/product.html", {"product": item, "page": paginate(request, moves, 20)})
+    show = request.GET.get("show", "all")
+    if show in FILTERS:
+        moves = moves.filter(kind__in=FILTERS[show])
+    return render(request, "shop/product.html", {"product": item, "page": paginate(request, moves, 20), "fig": card_figures(item), "show": show,
+                                                 "filters": [("all", "All"), ("sales", "Sales"), ("in", "Stock in"), ("adjust", "Adjustments")]})
 
 
 # Customers and credit
+def _send_reminder(request, customer):
+    """One SMS with the amount owed, at most three an hour for the same customer. Returns True when it went."""
+    if over_limit(f"remind:{customer.pk}", 3, 3600):
+        return False
+    try:
+        return credit.remind(customer)
+    except credit.CreditError:
+        return False
+
+
 def customers(request):
     shop = request.shop
-    rows = credit.balances(shop)
+    member = request.member
+    if request.method == "POST":
+        action = request.POST.get("action")
+        target = Customer.objects.filter(shop=shop, pk=request.POST.get("customer") or None).first() if action in ("pay", "remind") else None
+        back = reverse("shopapp:customers") + (f"?c={target.pk}" if target else "")
+        if action == "pay" and target:
+            run(request, "credit_payment", {"customer": str(target.pk), "amount": request.POST.get("amount", "").replace(",", ""),
+                                            "method": request.POST.get("method", "cash")}, "Payment saved.")
+        elif action == "remind" and target:
+            if _send_reminder(request, target):
+                messages.success(request, _t(request, "Reminder sent."))
+            else:
+                messages.error(request, _t(request, "The SMS could not be sent. It is written in the message log."))
+        elif action == "remind_all" and (member.is_owner or member.may("customers")):
+            if over_limit(f"remind-all:{shop.pk}", 2, 3600):
+                messages.error(request, _t(request, "Reminders went out a moment ago. Try again later."))
+            else:
+                sent = sum(1 for c, i in credit.balances(shop) if i["overdue"] and c.phone and _send_reminder(request, c))
+                messages.success(request, f"{_t(request, 'Reminders sent')}: {sent}")
+        return redirect(back)
+    all_rows = credit.balances(shop)
+    rows = list(all_rows)
     q = request.GET.get("q", "").strip().lower()[:60]
     if q:
         rows = [(c, i) for c, i in rows if q in c.name.lower() or q in c.phone]
-    show = request.GET.get("show", "owe")
+    show = request.GET.get("show", "all")
     if show == "owe":
         rows = [(c, i) for c, i in rows if i["owed"] > 0]
     elif show == "overdue":
         rows = [(c, i) for c, i in rows if i["overdue"]]
+    elif show == "paid":
+        rows = [(c, i) for c, i in rows if i["owed"] <= 0]
     rows.sort(key=lambda r: -r[1]["owed"])
-    all_rows = credit.balances(shop)
     owed = sum(i["owed"] for _, i in all_rows if i["owed"] > 0)
+    over_30 = sum(i["owed"] for _, i in all_rows if i["owed"] > 0 and i["days"] > 30)
+    with_balance = sum(1 for _, i in all_rows if i["owed"] > 0)
     overdue = sum(1 for _, i in all_rows if i["overdue"])
+    month_start = timezone.localdate().replace(day=1)
+    paid_month = Payment.objects.filter(shop=shop, voided_at__isnull=True, created_at__gte=bounds(month_start)[0]).aggregate(s=Sum("amount"))["s"] or 0
+    picked = None
+    pick_id = request.GET.get("c", "")
+    if pick_id:
+        found = Customer.objects.filter(shop=shop, pk=pick_id).first() if len(pick_id) == 36 else None
+        if found:
+            info = credit.summary(found)
+            lines = list(reversed(credit.statement(found, lang=request.lang)))[:4]
+            used = min(100, round(info["owed"] * 100 / found.limit)) if found.limit else 0
+            quick = [x for x in [info["owed"], 100000, 50000] if 0 < x <= info["owed"]]
+            picked = {"c": found, "info": info, "lines": lines, "used": used, "quick": list(dict.fromkeys(quick))}
     return render(request, "shop/customers.html", {"page": paginate(request, rows, 20), "q": q, "show": show, "owed": owed, "overdue": overdue,
-                                                   "count": len(all_rows)})
+                                                   "count": len(all_rows), "over_30": over_30, "with_balance": with_balance, "paid_month": paid_month,
+                                                   "picked": picked, "can_pay": member.is_owner or member.may("customers")})
+
+
+CREDIT_CHIPS = {"limit_chips": [100000, 250000, 500000, 1000000], "day_chips": [7, 14, 30]}
 
 
 def customer_form(request, pk=None):
@@ -387,8 +491,8 @@ def customer_form(request, pk=None):
         ok, extra = run(request, "customer", data, "Customer saved.")
         if ok:
             return redirect("shopapp:statement", pk=extra.get("customer", data["id"]))
-        return render(request, "shop/customer_form.html", {"customer": customer, "data": data, "kinds": CUSTOMER_KINDS})
-    return render(request, "shop/customer_form.html", {"customer": customer, "data": None, "kinds": CUSTOMER_KINDS})
+        return render(request, "shop/customer_form.html", {"customer": customer, "data": data, "kinds": CUSTOMER_KINDS, **CREDIT_CHIPS})
+    return render(request, "shop/customer_form.html", {"customer": customer, "data": None, "kinds": CUSTOMER_KINDS, **CREDIT_CHIPS})
 
 
 def statement(request, pk):
@@ -460,7 +564,22 @@ def reports(request):
     for d in daily:
         d["bar"] = int(d["net"] * 100 / peak)
         d["profit"] = d["net"] - d["cost"]
+    from reports.charts import line_chart
+
+    p_start, p_end = figures.previous(start, end)
+    before = figures.summary(request.shop, p_start, p_end, channel)
+    trend = figures.six_months(request.shop, end)
+    stock_rows = figures.stock_position(request.shop) if request.member.may("stock") else []
+    points = figures.key_points(data, before, top, figures.customers(request.shop) if request.member.may("customers") else [], stock_rows, request.lang)
+    lines = [("Net sales", data["net"], before["net"]), ("Cost of goods sold", data["cost"], before["cost"]), ("Gross profit", data["gross_profit"], before["gross_profit"])]
+    if channel == "all":
+        lines += [("Running expenses", data["expenses"], before["expenses"]), ("Net profit", data["net_profit"], before["net_profit"])]
+    compare = [{"name": n, "now": a, "before": b, **figures.change(a, b), "share": round(a * 100 / data["net"], 1) if data["net"] else 0} for n, a, b in lines]
+    chart = line_chart([t["label"] for t in trend], [("c1", [t["net"] for t in trend], None), ("c3", [t["net_profit"] for t in trend], None)],
+                       title=_t(request, "Last six months"))
     return render(request, "shop/reports.html", {"s": data, "daily": daily[-31:], "top": top, "owing": owing, "low": low, "start": start, "end": end,
+                                                 "points": points, "trend_chart": chart, "compare": compare, "before": before, "costs": figures.cost_split(data),
+                                                 "stock_rows": stock_rows, "p_start": p_start, "p_end": p_end,
                                                  "span": span, "channel": channel, "spans": [(k, periods.LABELS[k]) for k in periods.SPANS[channel]], "stock_value": sum(p.stock_value for p in products)})
 
 
@@ -480,6 +599,9 @@ def report_file(request):
     response = HttpResponse(data, content_type=mime)
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     log(request, "exported", f"Report: {name}", "From the computer", shop=request.shop, platform=False)
+    from reports.models import ReportDownload
+
+    ReportDownload.objects.create(shop=request.shop, kind=kind, start=start, end=end, lang=lang, fmt=fmt, by=request.user)
     return response
 
 
@@ -571,8 +693,17 @@ def estimates_file(request):
 
 @needs("profit")
 def downloads(request):
+    from reports.models import ReportDownload
+
     start, end, span = _period(request, "summary")
-    return render(request, "shop/downloads.html", {"start": start, "end": end, "span": span})
+    recent = paginate(request, ReportDownload.objects.filter(shop=request.shop).select_related("by"), 8)
+    kinds = [
+        ("summary", "Summary report", "Ripoti ya muhtasari", "Profit and loss, expenses, stock and credit for the owner"),
+        ("retail", "Retail report", "Ripoti ya rejareja", "What sold each day by the piece or kilo, and how each day closed"),
+        ("wholesale", "Wholesale report", "Ripoti ya jumla", "Packs sold each day, how each day closed, and wholesale customers"),
+        ("combined", "Combined report", "Ripoti kamili", "Summary first, then the full retail and wholesale detail. Up to one month"),
+    ]
+    return render(request, "shop/downloads.html", {"start": start, "end": end, "span": span, "recent": recent, "kinds": kinds})
 
 
 # Settings, staff, plan and help

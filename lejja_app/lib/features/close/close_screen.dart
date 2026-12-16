@@ -61,16 +61,24 @@ class _CloseScreenState extends State<CloseScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(children: [
-                SizedBox(width: 80, child: Text(money(n), style: TextStyle(fontWeight: FontWeight.w700, color: p.strong))),
+                SizedBox(width: 64, child: Text(money(n), style: TextStyle(fontWeight: FontWeight.w700, color: p.strong))),
+                IconBox(icon: Icons.remove_rounded, label: '-', size: 32, onTap: () => setState(() {
+                  final v = toInt(_count[n]!.text) - 1;
+                  _count[n]!.text = v > 0 ? '$v' : '';
+                })),
+                const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
                     controller: _count[n],
                     keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(hintText: '0'),
+                    decoration: const InputDecoration(hintText: '0', isDense: true),
                   ),
                 ),
-                SizedBox(width: 90, child: Text(money(n * toInt(_count[n]!.text)), textAlign: TextAlign.right)),
+                const SizedBox(width: 6),
+                IconBox(icon: Icons.add_rounded, label: '+', size: 32, onTap: () => setState(() => _count[n]!.text = '${toInt(_count[n]!.text) + 1}')),
+                SizedBox(width: 76, child: Text(money(n * toInt(_count[n]!.text)), textAlign: TextAlign.right)),
               ]),
             ),
           Field(label: t('Coins'), controller: _coins, number: true, onChanged: (_) => setState(() {})),
@@ -91,7 +99,7 @@ class _CloseScreenState extends State<CloseScreen> {
         ]),
       ),
       MainButton(
-        label: t('Close the day'),
+        label: t('Close the day'), red: true,
         icon: Icons.check_rounded,
         busy: _busy,
         onTap: books.readOnly

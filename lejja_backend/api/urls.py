@@ -27,6 +27,7 @@ urlpatterns = [
     path("sync/pull/", shop.pull, name="pull"),
     path("sync/push/", shop.push, name="push"),
     path("expenses/<uuid:pk>/receipt/", shop.expense_receipt, name="expense_receipt"),
+    path("products/<uuid:pk>/photo/", shop.product_photo, name="product_photo"),
     path("stock/moves/<uuid:pk>/void/", shop.move_void, name="move_void"),
     path("stock/<uuid:pk>/", shop.stock_card, name="stock_card"),
     path("customers/<uuid:pk>/statement/", shop.statement, name="statement"),

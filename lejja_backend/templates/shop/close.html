@@ -6,12 +6,12 @@
 <div class="cols">
 <form method="post" class="card glass rise d1" id="closeday" data-expected="{{ figures.expected }}">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
   <h2 style="margin-bottom:8px">{% t 'Count the notes' %}</h2>
-  <div class="list">{% for face in notes %}<div class="item"><span class="grow"><b>{{ face|tsh }}</b></span><input class="input" name="n{{ face }}" data-face="{{ face }}" inputmode="numeric" placeholder="0" style="width:90px" value="{% if done %}{{ done.notes|get:face|default:'' }}{% endif %}"><span class="sub num" style="width:100px">0</span></div>{% endfor %}
+  <div class="list">{% for face in notes %}<div class="item"><span class="grow"><b>{{ face|tsh }}</b></span><span class="stepper"><button type="button" class="btn sm" data-step="-1" aria-label="-">-</button><input class="input" name="n{{ face }}" data-face="{{ face }}" inputmode="numeric" placeholder="0" style="width:64px;text-align:center" value="{% if done %}{{ done.notes|get:face|default:'' }}{% endif %}"><button type="button" class="btn sm" data-step="1" aria-label="+">+</button></span><span class="sub num" style="width:100px">0</span></div>{% endfor %}
   <div class="item"><span class="grow"><b>{% t 'Coins' %}</b></span><input class="input" name="coins" inputmode="numeric" placeholder="0" style="width:90px" value="{% if done %}{{ done.coins }}{% endif %}"><span style="width:100px"></span></div></div>
   <div class="grid2" style="margin-top:12px"><label class="field"><span>{% t 'M-Pesa statement total' %}</span><input name="mpesa_statement" inputmode="numeric" value="{% if done and done.mpesa_statement is not None %}{{ done.mpesa_statement }}{% endif %}" placeholder="{{ figures.mpesa|tsh }}"></label>
   <label class="field"><span>{% t 'Note' %}</span><input name="note" maxlength="200" value="{% if done %}{{ done.note }}{% endif %}"></label></div>
   <div class="total"><span>{% t 'Counted cash' %}</span><strong id="counted">0</strong></div>
-  <div class="spread"><span>{% t 'Difference' %}: <b id="diff">0</b></span><button class="btn main">{% icon 'check' %}{% if done %}{% t 'Save the count again' %}{% else %}{% t 'Close the day' %}{% endif %}</button></div>
+  <div class="spread"><span>{% t 'Difference' %}: <b id="diff">0</b></span><button class="btn red">{% icon 'check' %}{% if done %}{% t 'Save the count again' %}{% else %}{% t 'Close the day' %}{% endif %}</button></div>
 </form>
 <section class="card glass rise d2"><h2 style="margin-bottom:8px">{% t 'What the books expect' %}</h2>
   <div class="list">

@@ -77,16 +77,34 @@ class _CustomerFormState extends State<CustomerForm> {
               child: Seg<String>(items: {'retail': t('Retail prices'), 'wholesale': t('Wholesale prices')}, value: _prices, onChanged: (v) => setState(() => _prices = v)),
             ),
             const SizedBox(height: 12),
-            Field(label: '${t('Credit limit')} (TSh)', controller: _limit, number: true, readOnly: widget.customer != null && !books.isOwner),
+            Field(label: '${t('Credit limit')} (TSh)', controller: _limit, number: true, readOnly: widget.customer != null && !books.isOwner, onChanged: (_) => setState(() {})),
+            if (widget.customer == null || books.isOwner)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final v in const [100000, 250000, 500000, 1000000])
+                    Chip2(money(v), on: toInt(_limit.text) == v, onTap: () => setState(() => _limit.text = '$v')),
+                ]),
+              ),
             Text(t('0 means no limit. Only the owner can change it.'), style: text.bodySmall),
             const SizedBox(height: 10),
-            Field(label: t('Pays back within (days)'), controller: _days, number: true),
+            Text(t('Pays back within'), style: text.labelMedium),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Seg<String>(
+                items: {'7': '7 ${t('days')}', '14': '14 ${t('days')}', '30': '30 ${t('days')}'},
+                value: const ['7', '14', '30'].contains(_days.text.trim()) ? _days.text.trim() : '14',
+                onChanged: (v) => setState(() => _days.text = v),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (widget.customer == null) Field(label: '${t('Already owes from before')} (TSh)', controller: _opening, number: true, hint: '0'),
-            Toggle(title: t('SMS reminders'), help: t('Lejja can text the amount owed when you ask.'), value: _remind, onChanged: (v) => setState(() => _remind = v)),
+            Toggle(title: t('SMS reminder'), help: t('Sent 2 days before payment is due, and on the day.'), value: _remind, onChanged: (v) => setState(() => _remind = v)),
           ]),
         ),
         MainButton(
-          label: t('Save customer'),
+          label: t('Save customer'), red: true,
           icon: Icons.check_rounded,
           onTap: books.readOnly
               ? null

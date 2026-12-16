@@ -67,6 +67,11 @@ class Store {
 
   Future<void> markKnown() => _box.write(key: _known, value: '1');
 
+  /// The receipt printer chosen on this phone, as "name|address".
+  Future<String?> printer() => _read('printer');
+
+  Future<void> setPrinter(String value) => _box.write(key: 'printer', value: value);
+
   Future<String?> shopId() => _read(_shop);
 
   Future<void> setShopId(String value) => _box.write(key: _shop, value: value);

@@ -1,0 +1,8 @@
+b43e8d5d34eefbe20c6ab151e8485cb8  lejja_backend/reports/charts.py
+a620c29331e0761459eefb193fa68c37  lejja_backend/shopapp/views.py
+26f7b0ce7b42ea7c0d15ab156675c95e  lejja_backend/website/views.py
+1e1607b3f3be6bfda4bead400c0642b0  lejja_backend/templates/site/home.html
+fb1f34896f60cd10e871c8d0377ef055  lejja_backend/assets_src/css/lejja.css
+767c5595cde3972f320d9a6fbcb8bacf  lejja_backend/assets_src/js/lejja.js
+b0eec475e62e084336994a905c9f6911  lejja_backend/static/css/lejja.css
+ae3cfe56af53921662387a5219641a4a  lejja_backend/static/js/lejja.js

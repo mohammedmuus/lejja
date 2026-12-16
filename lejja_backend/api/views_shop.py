@@ -1,7 +1,8 @@
+from decimal import Decimal
 from datetime import timedelta
 
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -127,6 +128,31 @@ def expense_receipt(request, pk):
     return ok(message="Receipt saved.", request=request)
 
 
+@api_view(["GET", "POST"])
+def product_photo(request, pk):
+    """GET the product's photo; POST a new one (people who may change stock or prices)."""
+    product = get_object_or_404(Product, pk=pk, shop=request.shop)
+    if request.method == "GET":
+        if not product.photo:
+            return fail("No photo.", 404, request=request)
+        response = FileResponse(product.photo.open("rb"))
+        response["Cache-Control"] = "private, max-age=3600"
+        return response
+    member = request.member
+    if not (member.is_owner or member.may("stock") or member.may("prices")):
+        return fail("You do not have this menu in this shop. Ask the owner.", 403, request=request)
+    photo = request.FILES.get("photo")
+    if photo is None:
+        return fail("Choose a photo.", request=request)
+    try:
+        validate_image(photo)
+    except Exception as error:  # noqa: BLE001 - the validator explains what is wrong
+        return fail(str(getattr(error, "message", error)), request=request)
+    product.photo = photo
+    product.save(update_fields=["photo", "updated_at"])
+    return ok(message="Photo saved.", request=request)
+
+
 @api_view(["POST"])
 def move_void(request, pk):
     try:
@@ -138,11 +164,19 @@ def move_void(request, pk):
 
 @api_view(["GET"])
 def stock_card(request, pk):
+    from stock.services import FILTERS, card_figures
+
     product = get_object_or_404(Product, pk=pk, shop=request.shop)
-    page, meta = page_of(request, StockMove.objects.filter(product=product).select_related("by"))
+    moves = StockMove.objects.filter(product=product).select_related("by")
+    show = request.query_params.get("show", "all")
+    if show in FILTERS:
+        moves = moves.filter(kind__in=FILTERS[show])
+    page, meta = page_of(request, moves)
     rows = [{"id": str(m.pk), "kind": m.kind, "change": m.change_label(product), "balance": m.balance_label(product), "reason": m.reason, "ref": m.ref,
              "by": str(m.by) if m.by_id else "", "at": serial.when(m.created_at), "voided": m.voided} for m in page]
-    return ok({"product": serial.product(product), "moves": rows, **meta})
+    fig = card_figures(product)
+    figures = {k: (str(v) if isinstance(v, Decimal) else v) for k, v in fig.items()}
+    return ok({"product": serial.product(product), "moves": rows, "figures": figures, **meta})
 
 
 @api_view(["GET"])
@@ -188,8 +222,18 @@ def report_summary(request):
     data = figures.summary(request.shop, start, end, channel)
     data["from"], data["to"] = start.isoformat(), end.isoformat()
     daily = [{**{k: v for k, v in d.items() if k != "close"}, "day": d["day"].isoformat()} for d in figures.daily(request.shop, start, end, channel)]
-    top = [{**p, "qty": str(p["qty"])} for p in figures.top_products(request.shop, start, end, channel)]
-    return ok({"summary": data, "daily": daily, "top": top, "owing": figures.customers(request.shop)[:20]})
+    top_raw = figures.top_products(request.shop, start, end, channel)
+    top = [{**p, "qty": str(p["qty"])} for p in top_raw]
+    p_start, p_end = figures.previous(start, end)
+    before = figures.summary(request.shop, p_start, p_end, channel)
+    owing = figures.customers(request.shop)
+    stock_rows = figures.stock_position(request.shop) if request.member.may("stock") else []
+    points = figures.key_points(data, before, top_raw, owing if request.member.may("customers") else [], stock_rows, lang(request))
+    trend = [{"label": t["label"], "net": t["net"], "net_profit": t["net_profit"]} for t in figures.six_months(request.shop, end)]
+    compare = {k: figures.change(data[k], before[k]) for k in ("net", "gross_profit", "expenses", "net_profit")}
+    stock = [{**r, "sold": str(r["sold"])} for r in stock_rows]
+    return ok({"summary": data, "daily": daily, "top": top, "owing": owing[:20], "points": points, "trend": trend, "compare": compare,
+               "costs": figures.cost_split(data), "stock": stock})
 
 
 @api_view(["GET"])

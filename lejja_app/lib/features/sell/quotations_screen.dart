@@ -82,6 +82,7 @@ class QuoteState extends StatelessWidget {
 /// Opens one quotation in a sheet: its lines, the PDF, WhatsApp, and recording the sale when the customer pays.
 Future<void> openQuotation(BuildContext context, String id) {
   return showModalBottomSheet<void>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (_) => _QuotationSheet(id: id),
@@ -171,7 +172,7 @@ class _QuotationSheetState extends State<_QuotationSheet> {
     final at = parseTime(q['at']) ?? DateTime.now();
     final open = q['state'] == 'open';
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
         child: SingleChildScrollView(
@@ -219,7 +220,7 @@ class _QuotationSheetState extends State<_QuotationSheet> {
                 ),
               ],
               const SizedBox(height: 12),
-              MainButton(label: t('Record sale'), icon: Icons.check_rounded, busy: _busy, onTap: () => _sell(books, q)),
+              MainButton(label: t('Record sale'), red: true, icon: Icons.check_rounded, busy: _busy, onTap: () => _sell(books, q)),
               const SizedBox(height: 8),
               TextButton(onPressed: () => _cancel(books), child: Text(t('Cancel invoice'))),
             ],

@@ -233,10 +233,21 @@
     if (!ops.length || !navigator.onLine) { return; }
     send(ops, function () { store(QUEUE, null); toast(word("Saved records sent to the server.")); }, function () {});
   }
-  window.LJ.save = function (ops, done) {
+  /* A button that is saving shows a turning ring and cannot be pressed twice; it comes back if the save fails. */
+  function busy(list, on) {
+    list.forEach(function (b) {
+      if (!b) { return; }
+      b.disabled = on;
+      b.classList.toggle("busy", on);
+      if (on) { b.setAttribute("aria-busy", "true"); } else { b.removeAttribute("aria-busy"); }
+    });
+  }
+  window.LJ.busy = busy;
+
+  window.LJ.save = function (ops, done, failed) {
     send(ops, function (body) {
       var bad = (body.results || []).filter(function (r) { return !r.ok; });
-      if (bad.length) { toast(bad[0].error, "error"); return; }
+      if (bad.length) { toast(bad[0].error, "error"); if (failed) { failed(); } return; }
       done(body);
     }, function (msg, status) {
       if (status === 0) {
@@ -244,7 +255,10 @@
         store(QUEUE, JSON.stringify(q.concat(ops)));
         toast(word("No internet. Saved here and will send when online."));
         done({ results: [], offline: true });
-      } else { toast(msg, "error"); }
+      } else {
+        toast(msg, "error");
+        if (failed) { failed(); }
+      }
     });
   };
   on(window, "online", flush);
@@ -299,6 +313,7 @@
       $("#total").textContent = money(total - disc);
       $("#count").textContent = count;
       $("#save").disabled = !count;
+      if ($("#hold")) { $("#hold").disabled = !count; }
       if ($("#quote")) { $("#quote").disabled = !count; }
       var mc = $("#mcart");
       if (mc) { $("#mcount", mc).textContent = count; $("#mtotal", mc).textContent = money(total - disc); mc.className = mc.className.replace(" hidden", "") + (count ? "" : " hidden"); }
@@ -309,14 +324,18 @@
         $(".badge", t).textContent = line ? line.qty : "";
       });
     }
+    function addOne(p, qty, asPack) {
+      var id = p.id;
+      var mode = channel === "wholesale" && p.kind === "pack" ? "pack" : "unit";
+      qty = qty || 1;
+      /* A whole carton said in a retail sale is sold as its single units */
+      if (mode === "unit" && asPack === true && p.kind === "pack") { qty = qty * (parseFloat(p.pack_size) || 1); }
+      if (!cart[id]) { cart[id] = { qty: 0, price: priceOf(p), mode: mode }; order.push(id); }
+      cart[id].qty = Math.round((cart[id].qty + qty) * 1000) / 1000;
+      draw();
+    }
     $$(".tile", sell).forEach(function (t) {
-      on(t, "click", function () {
-        var id = t.getAttribute("data-id"), p = byId[id];
-        var mode = channel === "wholesale" && p.kind === "pack" ? "pack" : "unit";
-        if (!cart[id]) { cart[id] = { qty: 0, price: priceOf(p), mode: mode }; order.push(id); }
-        cart[id].qty = Math.round((cart[id].qty + 1) * 1000) / 1000;
-        draw();
-      });
+      on(t, "click", function () { addOne(byId[t.getAttribute("data-id")], 1); });
     });
     on(search, "input", show);
     $$("[data-cat]", sell).forEach(function (b) {
@@ -332,23 +351,98 @@
       });
     });
     on($("#discount"), "input", draw);
-    $$('input[name="method"]', sell).forEach(function (r) {
-      on(r, "change", function () { $("#customerbox").style.display = r.value === "credit" && r.checked ? "" : "none"; });
-    });
     on($("#clear"), "click", function () { cart = {}; order = []; draw(); });
+
+    /* Hold a sale while serving the next customer. Kept in this browser only, never sent anywhere. */
+    var heldKey = "lj_held_" + (sell.getAttribute("data-shop") || "");
+    function heldList() { try { return JSON.parse(window.localStorage.getItem(heldKey) || "[]"); } catch (e) { return []; } }
+    function heldSave(list) { try { window.localStorage.setItem(heldKey, JSON.stringify(list.slice(0, 12))); } catch (e) { toast(word("Could not save. Try again."), "error"); } }
+    function heldDraw() {
+      var list = heldList(), box = $("#heldlist"), wrap = $("#held");
+      if (!box) { return; }
+      box.innerHTML = "";
+      wrap.hidden = !list.length;
+      list.forEach(function (h, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.textContent = h.label + ", " + money(h.total);
+        on(b, "click", function () {
+          var rest = heldList();
+          var pick = rest.splice(i, 1)[0];
+          heldSave(rest);
+          cart = {}; order = [];
+          (pick.order || []).forEach(function (id) { if (byId[id] && pick.cart[id]) { cart[id] = pick.cart[id]; order.push(id); } });
+          if ($("#customer")) { $("#customer").value = pick.customer || ""; }
+          draw();
+          heldDraw();
+        });
+        box.appendChild(b);
+      });
+    }
+    on($("#hold"), "click", function () {
+      var ids = order.filter(function (id) { return cart[id]; });
+      if (!ids.length) { return; }
+      var total = 0;
+      ids.forEach(function (id) { total += Math.round(cart[id].qty * cart[id].price); });
+      var sel = $("#customer"), name = sel && sel.value ? sel.options[sel.selectedIndex].text : "";
+      var list = heldList();
+      var stamp = new Date();
+      list.push({ label: name || (("0" + stamp.getHours()).slice(-2) + ":" + ("0" + stamp.getMinutes()).slice(-2)), total: total, order: ids, cart: cart, customer: sel ? sel.value : "" });
+      heldSave(list);
+      cart = {}; order = [];
+      if (sel) { sel.value = ""; }
+      draw();
+      heldDraw();
+    });
+    heldDraw();
+
+    /* F2 finds a product; Enter records the sale when no box is being typed in */
+    on(document, "keydown", function (e) {
+      if (e.key === "F2") { e.preventDefault(); search.focus(); return; }
+      var tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (e.key === "Enter" && !/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(tag) && !$("#save").disabled) { e.preventDefault(); $("#save").click(); }
+    });
+    on(search, "keydown", function (e) {
+      if (e.key !== "Enter") { return; }
+      e.preventDefault();
+      var q = (search.value || "").trim(), hit = null;
+      products.forEach(function (p) { if (p.barcode && p.barcode === q) { hit = p; } });
+      if (!hit) {
+        var seen = $$(".tile", sell).filter(function (t) { return t.style.display !== "none"; });
+        if (seen.length === 1) { hit = byId[seen[0].getAttribute("data-id")]; }
+      }
+      if (hit) { addOne(hit, 1); search.value = ""; show(); }
+    });
+
+    /* Say the item: "chupa tatu za soda", "sugar two kilos" */
+    var sellWords = document.getElementById("voicewords");
+    if (sellWords && $("#sspeak")) {
+      var sellReader = voiceReader(JSON.parse(sellWords.textContent), products);
+      on($("#sspeak"), "click", function () {
+        listenOnce($("#sspeak"), sell.getAttribute("data-lang"), $("#sheard"), function (list) {
+          var got = [];
+          for (var i = 0; i < list.length && !got.length; i++) { got = sellReader.read(list[i]); }
+          if (!got.length) { toast(word("No product matched what you said. Try again or tap the product."), "error"); return; }
+          var names = [];
+          got.forEach(function (h) { addOne(h.p, h.qty, h.pack); names.push(h.qty + " " + h.p.name); });
+          toast(names.join(", "), "success");
+        }, word("Say it like: chupa tatu za soda"));
+      });
+    }
     on($("#save"), "click", function () {
       var method = ($('input[name="method"]:checked', sell) || {}).value || "cash";
       var customer = ($("#customer") || {}).value || null;
       if (method === "credit" && !customer) { toast(word("Pick the customer for a sale on credit."), "error"); return; }
       var lines = order.filter(function (id) { return cart[id]; }).map(function (id) { return { product: id, mode: cart[id].mode, qty: String(cart[id].qty), price: cart[id].price }; });
-      var op = { id: uuid(), kind: "sale", data: { lines: lines, channel: channel, method: method, customer: method === "credit" ? customer : null,
+      var op = { id: uuid(), kind: "sale", data: { lines: lines, channel: channel, method: method, customer: customer,
         discount: parseInt(($("#discount") || {}).value || "0", 10) || 0, at: new Date().toISOString() } };
-      $("#save").disabled = true;
+      busy([$("#save")], true);
       window.LJ.save([op], function (body) {
         var r = (body.results || [])[0];
         cart = {}; order = [];
         draw();
-        if (body.offline) { return; }
+        if (body.offline) { busy([$("#save")], false); draw(); return; }
         var go = sell.getAttribute("data-after") + "?sold=" + (r && r.number ? r.number : "");
         window.location.href = go;
       });
@@ -451,54 +545,509 @@
   });
 
   /* Stock in: rows of products with packs, loose units and price */
+  /* Reads spoken text into products, numbers, units and prices. Only the text from the browser's speech
+     recognition is read; nothing is recorded or kept. Used by Sell and Stock in. */
+  function voiceReader(dWords, dProducts) {
+    function packed(p) { return p.kind === "pack"; }
+    function norm(t) { return " " + (t || "").toLowerCase().replace(/[.,!?;:]/g, " ").replace(/\s+/g, " ").trim() + " "; }
+    function numberWords() {
+      var list = [];
+      Object.keys(dWords.numbers || {}).forEach(function (v) { (dWords.numbers[v] || []).forEach(function (w) { if (w !== "a" && w !== "an") { list.push([w, Number(v)]); } }); });
+      Object.keys(dWords.fractions || {}).forEach(function (v) { (dWords.fractions[v] || []).forEach(function (w) { list.push([w, Number(v)]); }); });
+      return list.sort(function (a, b) { return b[0].length - a[0].length; });
+    }
+    var NUMS = numberWords();
+    /* Kiswahili counts take the noun's prefix: mifuko mitano, magunia matatu */
+    [["miwili", 2], ["mitatu", 3], ["minne", 4], ["mitano", 5], ["minane", 8], ["mawili", 2], ["matatu", 3], ["manne", 4], ["matano", 5], ["manane", 8],
+      ["mbili", 2], ["vipande", 0]].forEach(function (x) { if (x[1] && !NUMS.some(function (n) { return n[0] === x[0]; })) { NUMS.push(x); } });
+    NUMS.sort(function (a, b) { return b[0].length - a[0].length; });
+    var JOIN = (dWords.joiners || ["na", "and"]);
+    function numAt(tokens, i) {
+      if (i >= tokens.length) { return null; }
+      if (/^\d+([.,]\d+)?$/.test(tokens[i])) { return { value: parseFloat(tokens[i].replace(",", ".")), len: 1 }; }
+      for (var k = 0; k < NUMS.length; k++) {
+        var parts = NUMS[k][0].split(" ");
+        if (tokens.slice(i, i + parts.length).join(" ") === NUMS[k][0]) { return { value: NUMS[k][1], len: parts.length }; }
+      }
+      return null;
+    }
+    /* Tens and units: "ishirini na tano", "twenty five", "25"; stops before "na mia" or "na elfu" */
+    function readSmall(tokens, i) {
+      var first = numAt(tokens, i);
+      if (!first || first.value >= 100) { return null; }
+      var value = first.value, j = i + first.len;
+      while (j < tokens.length) {
+        var k = JOIN.indexOf(tokens[j]) >= 0 ? j + 1 : j;
+        var n = numAt(tokens, k);
+        if (!n || n.value >= 100 || n.value >= value || value % 10 !== 0) { break; }
+        value += n.value;
+        j = k + n.len;
+      }
+      return { value: value, used: j - i };
+    }
+    /* Reads numbers such as "ishirini na tano", "mia mbili", "elfu tisa na mia tano", "twenty five thousand" or "25" */
+    function readNumber(tokens) {
+      var total = 0, current = 0, i = 0, found = false;
+      while (i < tokens.length) {
+        if (found && JOIN.indexOf(tokens[i]) >= 0 && numAt(tokens, i + 1)) { i += 1; continue; }
+        var n = numAt(tokens, i);
+        if (!n) { break; }
+        found = true;
+        if (n.value === 100 || n.value >= 1000) {
+          var mult = current;
+          var used = n.len;
+          if (!mult) {
+            var after = readSmall(tokens, i + n.len);
+            mult = after ? after.value : 1;
+            used += after ? after.used : 0;
+          }
+          if (n.value === 100) { current = mult * 100; } else { total += mult * n.value; current = 0; }
+          i += used;
+          continue;
+        }
+        if (current && current % 10 === 0 && n.value < 10) { current += n.value; i += n.len; continue; }
+        if (current && n.value < current) { current += n.value; i += n.len; continue; }
+        if (current) { break; }
+        var small = readSmall(tokens, i);
+        current = small ? small.value : n.value;
+        i += small ? small.used : n.len;
+      }
+      return found ? { value: total + current, used: i } : null;
+    }
+    var PACK_UNITS = ["carton", "bag", "crate", "bale", "tray", "jerrycan", "packet", "dozen", "roll", "tin"];
+    function unitOf(tk) {
+      var units = dWords.units || {};
+      for (var key in units) { if (units.hasOwnProperty(key) && (units[key] || []).indexOf(tk) >= 0) { return key; } }
+      return null;
+    }
+    /* Names a shop product can be heard by: its own name and the dictionary's words for it */
+    function sayings(p) {
+      var name = p.name.toLowerCase(), list = [name];
+      name.replace(/[()]/g, " ").split(/\s+/).forEach(function (w) { if (w.length > 3) { list.push(w); } });
+      (dWords.products || []).forEach(function (d) {
+        var en = (d.en || "").toLowerCase(), sw = (d.sw || "").toLowerCase();
+        if ((en && name.indexOf(en) >= 0) || (sw && name.indexOf(sw) >= 0)) {
+          list = list.concat(d.say || []);
+          sw.split(/\s+/).forEach(function (w) { if (w.length > 3 && ["kwa", "ya", "wa", "la", "za"].indexOf(w) < 0) { list.push(w); } });
+        }
+      });
+      return list.filter(function (w, i) { return w && list.indexOf(w) === i; }).sort(function (a, b) { return b.length - a.length; });
+    }
+    var SAY = dProducts.map(function (p) { return { p: p, words: sayings(p) }; });
+    function isPriceWord(w) { return w === "bei" || w === "price" || w === "at" || w === "@" || w === "kwa"; }
+    /* Finds each product said, with its number, unit and price. Each number belongs to the nearest product,
+       before it ("katoni ishirini za maji") or after it ("maji katoni tano"). */
+    function read(text) {
+      var tokens = norm(text).trim().split(" ").filter(Boolean), hits = [], taken = [];
+      SAY.forEach(function (s) {
+        for (var w = 0; w < s.words.length; w++) {
+          var parts = s.words[w].split(" ");
+          for (var i = 0; i + parts.length <= tokens.length; i++) {
+            if (tokens.slice(i, i + parts.length).join(" ") !== s.words[w]) { continue; }
+            var clash = false;
+            for (var k = i; k < i + parts.length; k++) { if (taken[k]) { clash = true; } }
+            if (clash) { continue; }
+            for (var m = i; m < i + parts.length; m++) { taken[m] = true; }
+            hits.push({ p: s.p, start: i, end: i + parts.length });
+            w = s.words.length;
+            break;
+          }
+        }
+      });
+      hits.sort(function (a, b) { return a.start - b.start; });
+      var found = [], used = 0;
+      function scan(from, to) {
+        var qty = null, unit = null, cost = 0, last = from;
+        for (var i = from; i < to; i++) {
+          if (unitOf(tokens[i]) && !unit) { unit = unitOf(tokens[i]); last = i + 1; continue; }
+          if (isPriceWord(tokens[i])) {
+            var pr = readNumber(tokens.slice(i + 1, to));
+            if (pr) { cost = Math.round(pr.value); last = i + 1 + pr.used; break; }
+            continue;
+          }
+          if (qty === null) {
+            var r = readNumber(tokens.slice(i, to));
+            if (r) { qty = r.value; i += r.used - 1; last = i + 1; }
+          }
+        }
+        return { qty: qty, unit: unit, cost: cost, last: last };
+      }
+      hits.forEach(function (h, n) {
+        var next = n + 1 < hits.length ? hits[n + 1].start : tokens.length;
+        var got = scan(used, h.start);
+        var tail = scan(h.end, next);
+        if (got.qty === null) {
+          got = tail;
+          used = tail.last;
+        } else {
+          if (!got.unit && tail.unit) { got.unit = tail.unit; }
+          if (!got.cost && tail.cost) { got.cost = tail.cost; used = tail.last; } else { used = h.end; }
+        }
+        found.push({ p: h.p, qty: got.qty === null ? 1 : got.qty, unit: got.unit, cost: got.cost, pack: got.unit ? PACK_UNITS.indexOf(got.unit) >= 0 : null });
+      });
+      return found;
+    }
+    return { read: read, packUnits: PACK_UNITS };
+  }
+
+  /* Listens once: tap to start, tap again to stop. A card shows that the microphone is open, rings that move
+     with the voice and the words as they are heard. Only the text is read; nothing is recorded or kept. */
+  function listenPanel() {
+    var panel = document.getElementById("listenpanel");
+    if (panel) { return panel; }
+    panel = document.createElement("div");
+    panel.id = "listenpanel";
+    panel.className = "listenpanel";
+    panel.setAttribute("role", "status");
+    panel.setAttribute("aria-live", "polite");
+    panel.innerHTML = '<span class="lp-mic"><i></i><i></i><b></b></span><span class="lp-text"><strong><em></em></strong><small></small></span><button type="button" class="btn sm"></button>';
+    $("strong", panel).appendChild(document.createTextNode(word("Listening")));
+    $("button", panel).textContent = word("Tap to stop");
+    document.body.appendChild(panel);
+    return panel;
+  }
+  function listenOnce(button, lang, status, done, hint) {
+    var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (button.listening) { button.listening.stop(); return; }
+    if (!Recognition) { toast(word("This browser cannot listen. Use Chrome, or tap the products."), "error"); return; }
+    var rec = new Recognition(), panel = listenPanel(), said = $("small", panel), label = $("span", button);
+    var idle = label ? label.textContent : "";
+    rec.lang = lang === "sw" ? "sw-TZ" : "en-GB";
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+    $("button", panel).onclick = function () { rec.stop(); };
+    rec.onstart = function () {
+      button.listening = rec;
+      button.classList.add("on");
+      button.setAttribute("aria-pressed", "true");
+      if (label) { label.textContent = word("Tap to stop"); }
+      said.textContent = hint || word("Listening. Say the product and the number.");
+      said.className = "hint";
+      panel.classList.add("show");
+    };
+    rec.onend = function () {
+      button.listening = null;
+      button.classList.remove("on");
+      button.setAttribute("aria-pressed", "false");
+      if (label) { label.textContent = idle; }
+      panel.classList.remove("show");
+    };
+    rec.onerror = function (e) { if (e.error === "not-allowed") { toast(word("Allow the microphone to speak the products."), "error"); } };
+    rec.onresult = function (e) {
+      var res = e.results[e.results.length - 1], list = [];
+      said.textContent = res[0].transcript;
+      said.className = "";
+      panel.classList.add("loud");
+      setTimeout(function () { panel.classList.remove("loud"); }, 250);
+      if (!res.isFinal) { return; }
+      for (var a = 0; a < res.length; a++) { list.push(res[a].transcript); }
+      if (status) { status.textContent = (list[0] || "").trim() ? word("Heard") + ": " + list[0] : ""; }
+      done(list);
+    };
+    rec.start();
+  }
+
+  /* Stock in: tap, scan or speak the products that came in, check the lines, pay the supplier */
   var deliver = document.getElementById("deliver");
   if (deliver) {
-    var tpl = document.getElementById("rowtpl");
-    function sum() {
-      var t = 0;
-      $$(".drow", deliver).forEach(function (r) {
-        var sel = $("select", r), opt = sel.options[sel.selectedIndex];
-        var size = parseFloat(opt && opt.getAttribute("data-size") || "1") || 1;
-        var packs = parseFloat($(".packs", r).value || "0") || 0, units = parseFloat($(".units", r).value || "0") || 0;
-        var cost = parseFloat($(".cost", r).value || "0") || 0;
-        var amount = Math.round(cost * (packs + units / size));
-        $(".amount", r).textContent = money(amount);
-        t += amount;
-      });
-      $("#dtotal").textContent = money(t);
+    var dProducts = JSON.parse(document.getElementById("products").textContent);
+    var dWords = JSON.parse(document.getElementById("voicewords").textContent);
+    var dById = {}, dLines = {}, dOrder = [], dMode = "pack", dCat = "all";
+    dProducts.forEach(function (p) { dById[p.id] = p; });
+    var dFind = $("#dfind");
+
+    function packed(p) { return p.kind === "pack"; }
+    function sizeOf(p) { return packed(p) ? (parseFloat(p.pack_size) || 1) : 1; }
+    function lineAmount(l, p) { return Math.round((Number(l.cost) || 0) * ((Number(l.packs) || 0) + (Number(l.units) || 0) / sizeOf(p))); }
+    function lineText(l, p) {
+      var parts = [];
+      if (Number(l.packs)) { parts.push(l.packs + " " + (p.pack_name || "pack")); }
+      if (Number(l.units)) { parts.push(l.units + " " + p.unit_name); }
+      return (parts.join(" + ") || "0") + " " + word("at") + " " + money(Number(l.cost) || 0);
     }
-    function wire(r) {
-      on($("select", r), "change", function () {
-        var opt = this.options[this.selectedIndex];
-        $(".cost", r).value = opt.getAttribute("data-cost") || "";
-        $(".packlabel", r).textContent = opt.getAttribute("data-pack") || "";
-        sum();
-      });
-      $$("input", r).forEach(function (i) { on(i, "input", sum); });
-      on($(".drop", r), "click", function () { if ($$(".drow", deliver).length > 1) { r.parentNode.removeChild(r); sum(); } });
+    function add(id, packs, units, cost) {
+      var p = dById[id];
+      if (!p) { return; }
+      var l = dLines[id];
+      if (!l) { l = dLines[id] = { packs: 0, units: 0, cost: p.buy_price || 0 }; dOrder.push(id); }
+      if (!packed(p)) { units = (units || 0) + (packs || 0); packs = 0; }
+      l.packs = Math.max(0, Math.round(((Number(l.packs) || 0) + (packs || 0)) * 1000) / 1000);
+      l.units = Math.max(0, Math.round(((Number(l.units) || 0) + (units || 0)) * 1000) / 1000);
+      if (cost) { l.cost = cost; }
+      if (!l.packs && !l.units) { delete dLines[id]; dOrder = dOrder.filter(function (x) { return x !== id; }); }
+      draw();
     }
-    $$(".drow", deliver).forEach(wire);
-    on($("#addrow"), "click", function () {
-      var r = tpl.content.firstElementChild.cloneNode(true);
-      $("#drows").appendChild(r);
-      wire(r);
+    function tap(id, sign) {
+      var p = dById[id];
+      if (dMode === "pack" && packed(p)) { add(id, sign, 0); } else { add(id, 0, sign); }
+    }
+    function draw() {
+      var box = $("#drows"), total = 0, count = 0;
+      var open = {};
+      $$(".line.open", box).forEach(function (r) { open[r.getAttribute("data-id")] = true; });
+      box.innerHTML = "";
+      dOrder.forEach(function (id) {
+        var l = dLines[id], p = dById[id];
+        if (!l) { return; }
+        var amount = lineAmount(l, p);
+        total += amount;
+        count += 1;
+        var row = document.createElement("div");
+        row.className = "line" + (open[id] ? " open" : "");
+        row.setAttribute("data-id", id);
+        row.innerHTML = '<div><b></b><div class="small muted"></div></div><span class="num nowrap"></span>' +
+          '<div class="edit"><label><span></span><input class="packs" inputmode="numeric"></label><label><span></span><input class="units" inputmode="decimal"></label>' +
+          '<label><span></span><input class="cost" inputmode="numeric"></label><button type="button" class="btn sm ghost drop"></button></div>';
+        $("b", row).textContent = p.name;
+        $(".small", row).textContent = lineText(l, p);
+        $("span.num", row).textContent = money(amount);
+        var spans = $$(".edit label span", row);
+        spans[0].textContent = word("Packs");
+        spans[1].textContent = word("Loose units");
+        spans[2].textContent = word("Price per pack");
+        $(".drop", row).textContent = word("Remove");
+        var packsIn = $(".packs", row), unitsIn = $(".units", row), costIn = $(".cost", row);
+        packsIn.value = l.packs || "";
+        unitsIn.value = l.units || "";
+        costIn.value = l.cost || "";
+        if (!packed(p)) { packsIn.parentNode.style.display = "none"; }
+        function edited() {
+          l.packs = parseFloat((packsIn.value || "0").replace(",", ".")) || 0;
+          l.units = parseFloat((unitsIn.value || "0").replace(",", ".")) || 0;
+          l.cost = parseInt((costIn.value || "0").replace(/\D/g, ""), 10) || 0;
+          $(".small", row).textContent = lineText(l, p);
+          $("span.num", row).textContent = money(lineAmount(l, p));
+          totals();
+          tiles();
+        }
+        [packsIn, unitsIn, costIn].forEach(function (i) { on(i, "input", edited); on(i, "click", function (e) { e.stopPropagation(); }); });
+        on($(".drop", row), "click", function (e) { e.stopPropagation(); delete dLines[id]; dOrder = dOrder.filter(function (x) { return x !== id; }); draw(); });
+        on(row, "click", function () { row.classList.toggle("open"); });
+        box.appendChild(row);
+      });
+      $("#dempty").style.display = count ? "none" : "";
+      totals();
+      tiles();
+    }
+    function totals() {
+      var total = 0, count = 0, packs = 0;
+      dOrder.forEach(function (id) { var l = dLines[id]; if (l) { total += lineAmount(l, dById[id]); count += 1; packs += Number(l.packs) || 0; } });
+      var label = count + " " + word("products") + (packs ? ", " + packs + " " + word("Packs").toLowerCase() : "");
+      $("#dtotal").textContent = money(total);
+      $("#dbartotal").textContent = money(total);
+      $("#dsum").textContent = label;
+      $("#dbarsum").textContent = label;
+      $("#dlines").textContent = count;
+      $("#dsave").disabled = !count;
+      $("#dbarsave").disabled = !count;
+    }
+    function tiles() {
+      var q = (dFind.value || "").toLowerCase().trim();
+      var shown = 0;
+      $$(".intile", deliver).forEach(function (t) {
+        var id = t.getAttribute("data-id"), p = dById[id], l = dLines[id];
+        var match = (!q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode && p.barcode === q)) && (dCat === "all" || p.category === dCat);
+        t.style.display = match ? "" : "none";
+        if (match) { shown += 1; }
+        var badge = $(".badge", t);
+        if (l) {
+          t.classList.add("in");
+          badge.textContent = "+" + (packed(p) && Number(l.packs) ? l.packs : (Number(l.units) || 0));
+        } else { t.classList.remove("in"); }
+      });
+      $("#dcount").textContent = shown + " / " + dProducts.length;
+    }
+    $$(".intile", deliver).forEach(function (t) {
+      var id = t.getAttribute("data-id");
+      on(t, "click", function () { tap(id, 1); });
+      on(t, "keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(id, 1); } });
+      on($(".minus", t), "click", function (e) { e.stopPropagation(); tap(id, -1); });
     });
-    on(deliver, "submit", function (e) {
+    $$("[data-mode]", deliver).forEach(function (b) {
+      on(b, "click", function () {
+        dMode = b.getAttribute("data-mode");
+        $$("[data-mode]", deliver).forEach(function (x) { x.classList.toggle("on", x === b); });
+      });
+    });
+    $$("[data-cat]", deliver).forEach(function (b) {
+      on(b, "click", function () {
+        dCat = b.getAttribute("data-cat");
+        $$("[data-cat]", deliver).forEach(function (x) { x.classList.toggle("on", x === b); x.classList.toggle("dark", x === b); });
+        tiles();
+      });
+    });
+    function byBarcode(code) {
+      code = (code || "").trim();
+      for (var i = 0; i < dProducts.length; i++) { if (dProducts[i].barcode && dProducts[i].barcode === code) { return dProducts[i]; } }
+      return null;
+    }
+    on(dFind, "input", tiles);
+    on(dFind, "keydown", function (e) {
+      if (e.key !== "Enter") { return; }
       e.preventDefault();
-      var lines = [];
-      $$(".drow", deliver).forEach(function (r) {
-        var p = $("select", r).value;
-        if (!p) { return; }
-        lines.push({ product: p, packs: $(".packs", r).value || "0", units: $(".units", r).value || "0", cost_pack: $(".cost", r).value || "0" });
+      var p = byBarcode(dFind.value);
+      if (!p) {
+        var seen = $$(".intile", deliver).filter(function (t) { return t.style.display !== "none"; });
+        if (seen.length === 1) { p = dById[seen[0].getAttribute("data-id")]; }
+      }
+      if (p) { tap(p.id, 1); dFind.value = ""; tiles(); } else if (/^\d{6,}$/.test(dFind.value.trim())) { toast(word("No product has this barcode."), "error"); }
+    });
+    on(document, "keydown", function (e) { if (e.key === "F2") { e.preventDefault(); dFind.focus(); } });
+
+    /* Scan with the camera where the browser can read barcodes */
+    var scanBox = document.getElementById("dscanbox"), scanStream = null, scanTimer = null;
+    function stopScan() {
+      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+      if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+      if (scanBox.open) { scanBox.close(); }
+    }
+    on($("[data-close]", scanBox), "click", stopScan);
+    on(scanBox, "close", stopScan);
+    on($("#dscan"), "click", function () {
+      if (!("BarcodeDetector" in window) || !navigator.mediaDevices) { toast(word("This browser cannot scan with the camera. Use a barcode reader or search."), "error"); dFind.focus(); return; }
+      var detector = new window.BarcodeDetector();
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+        scanStream = stream;
+        var video = $("video", scanBox);
+        video.srcObject = stream;
+        video.play();
+        scanBox.showModal();
+        scanTimer = setInterval(function () {
+          detector.detect(video).then(function (codes) {
+            if (!codes.length) { return; }
+            var p = byBarcode(codes[0].rawValue);
+            stopScan();
+            if (p) { tap(p.id, 1); toast(p.name, "success"); } else { toast(word("No product has this barcode."), "error"); }
+          }).catch(function () {});
+        }, 350);
+      }).catch(function () { toast(word("The camera could not open."), "error"); });
+    });
+
+    /* Speak: only the text from the browser's speech recognition is read; nothing is recorded or kept */
+    var reader = voiceReader(dWords, dProducts);
+    var speakBtn = $("#dspeak"), heard = $("#dheard");
+    function understand(text) {
+      var added = [];
+      reader.read(text).forEach(function (h) {
+        var p = h.p, asPack = packed(p) && (h.pack === null ? dMode === "pack" : h.pack);
+        add(p.id, asPack ? h.qty : 0, asPack ? 0 : h.qty, h.cost);
+        added.push(h.qty + " " + (asPack ? (p.pack_name || "pack") : p.unit_name) + " " + p.name);
+      });
+      return added;
+    }
+    on(speakBtn, "click", function () {
+      listenOnce(speakBtn, deliver.getAttribute("data-lang"), heard, function (list) {
+        var done = [];
+        for (var i = 0; i < list.length && !done.length; i++) { done = understand(list[i]); }
+        if (done.length) { toast(done.join(", "), "success"); } else { toast(word("No product matched what you said. Try again or tap the product."), "error"); }
+      }, word("Say it like: katoni ishirini za maji"));
+    });
+
+    function save(e) {
+      if (e) { e.preventDefault(); }
+      var lines = dOrder.filter(function (id) { return dLines[id]; }).map(function (id) {
+        var l = dLines[id];
+        return { product: id, packs: String(l.packs || 0), units: String(l.units || 0), cost_pack: String(l.cost || 0) };
       });
       if (!lines.length) { toast(word("Add at least one product."), "error"); return; }
-      var op = { id: uuid(), kind: "delivery", data: { lines: lines, supplier: deliver.supplier.value, paid_by: deliver.paid_by.value, note: deliver.note.value, at: new Date().toISOString() } };
+      var paid = $("input[name=paid_by]:checked", deliver);
+      var op = { id: uuid(), kind: "delivery", data: { lines: lines, supplier: deliver.supplier.value, paid_by: paid ? paid.value : "cash", note: deliver.note.value, at: new Date().toISOString() } };
+      var btns = [$("#dsave"), $("#dbarsave")];
+      busy(btns, true);
       window.LJ.save([op], function (body) {
-        if (body.offline) { return; }
+        if (body.offline) {
+          dLines = {}; dOrder = [];
+          busy(btns, false);
+          draw();
+          return;
+        }
         window.location.href = deliver.getAttribute("data-after") + "?received=" + encodeURIComponent((body.results[0] || {}).label || "");
+      }, function () { busy(btns, false); });
+    }
+    on(deliver, "submit", save);
+    on($("#dbarsave"), "click", save);
+    draw();
+  }
+
+  /* New product: the tiles update as the name, units and prices are typed */
+  var pv = $("[data-preview]");
+  var pform = document.getElementById("productform");
+  if (pv && pform) {
+    var drawPreview = function () {
+      var name = (pform.name.value || "").trim();
+      $$("[data-pv-name]", pv).forEach(function (el) { if (name) { el.textContent = name; } });
+      $("[data-pv-unit]", pv).textContent = pform.unit_name ? pform.unit_name.value : "";
+      $("[data-pv-pack]", pv).textContent = pform.pack_name ? pform.pack_name.value : "";
+      $("[data-pv-retail]", pv).textContent = money(parseInt((pform.retail_price.value || "0").replace(/\D/g, ""), 10) || 0);
+      $("[data-pv-whole]", pv).textContent = money(parseInt((pform.wholesale_price.value || "0").replace(/\D/g, ""), 10) || 0);
+    };
+    $$("input", pform).forEach(function (i) { on(i, "input", drawPreview); });
+    drawPreview();
+  }
+
+  /* Quick choices that fill a box: credit limit and days to pay back */
+  $$("[data-fill-for]").forEach(function (group) {
+    var box = group.parentNode.querySelector('input[name="' + group.getAttribute("data-fill-for") + '"]');
+    if (!box) { return; }
+    var mark = function () { $$("[data-set]", group).forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-set") === box.value.replace(/\D/g, "")); b.classList.toggle("dark", b.getAttribute("data-set") === box.value.replace(/\D/g, "")); }); };
+    $$("[data-set]", group).forEach(function (b) {
+      on(b, "click", function () { if (box.readOnly) { return; } box.value = b.getAttribute("data-set"); mark(); });
+    });
+    on(box, "input", mark);
+    mark();
+  });
+
+  /* Plus and minus beside each note count */
+  $$(".stepper").forEach(function (box) {
+    var input = $("input", box);
+    $$("[data-step]", box).forEach(function (b) {
+      on(b, "click", function () {
+        var v = Math.max(0, (parseInt(input.value || "0", 10) || 0) + Number(b.getAttribute("data-step")));
+        input.value = v ? String(v) : "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
-    sum();
+  });
+
+  /* Download a report: the period moves by day, week or month with the arrows */
+  var dl = $("[data-download]");
+  if (dl) {
+    var size = "month", from = new Date(dl.from.value + "T00:00:00");
+    var iso = function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    var range = function () {
+      var a = new Date(from), b;
+      if (size === "day") { b = new Date(a); }
+      else if (size === "week") { a.setDate(a.getDate() - ((a.getDay() + 6) % 7)); b = new Date(a); b.setDate(a.getDate() + 6); }
+      else { a = new Date(a.getFullYear(), a.getMonth(), 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); }
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      if (b > today) { b = today; }
+      return [a, b];
+    };
+    var paint = function () {
+      var r = range(), opts = { day: "numeric", month: "short", year: "numeric" };
+      var lang = document.documentElement.lang === "sw" ? "sw-TZ" : "en-GB";
+      dl.from.value = iso(r[0]);
+      dl.to.value = iso(r[1]);
+      var label = r[0].toLocaleDateString(lang, opts) + (size === "day" ? "" : " - " + r[1].toLocaleDateString(lang, opts));
+      $("[data-period-label]", dl).textContent = label;
+      $("[data-out-period]", dl).textContent = label;
+      var kind = ($("input[name=kind]:checked", dl) || {}).value || "summary";
+      $("[data-out-title]", dl).textContent = ($("input[name=kind]:checked", dl) || {}).getAttribute("data-title") || "";
+      $$("[data-for]", dl).forEach(function (li) { li.style.display = li.getAttribute("data-for").split(" ").indexOf(kind) >= 0 ? "" : "none"; });
+      $("[data-shift='1']", dl).disabled = r[1] >= new Date(new Date().setHours(0, 0, 0, 0));
+    };
+    $$("[data-size]", dl).forEach(function (b) {
+      on(b, "click", function () { size = b.getAttribute("data-size"); $$("[data-size]", dl).forEach(function (x) { x.classList.toggle("on", x === b); }); paint(); });
+    });
+    $$("[data-shift]", dl).forEach(function (b) {
+      on(b, "click", function () {
+        var n = Number(b.getAttribute("data-shift"));
+        if (size === "day") { from.setDate(from.getDate() + n); } else if (size === "week") { from.setDate(from.getDate() + 7 * n); } else { from = new Date(from.getFullYear(), from.getMonth() + n, 1); }
+        paint();
+      });
+    });
+    $$("input[name=kind]", dl).forEach(function (i) { on(i, "change", paint); });
+    paint();
   }
 
   /* Close the day: count notes and see the difference */

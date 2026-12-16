@@ -2,7 +2,7 @@
 {% block page_title %}{% t 'Reports' %}{% endblock %}
 {% block content %}
 <div class="top rise"><div class="grow"><h1>{% t 'Reports' %}</h1><p>{% day start '%d %b %Y' %} {% t 'to' %} {% day end '%d %b %Y' %}</p></div>
-  <a class="btn main" href="{% url 'shopapp:downloads' %}?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">{% icon 'download' %}{% t 'Download' %}</a></div>
+  <div class="row"><button type="button" class="btn" data-print>{% icon 'print' 16 %}{% t 'Print' %}</button><a class="btn red" href="{% url 'shopapp:downloads' %}?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">{% icon 'download' %}{% t 'Download report' %}</a></div></div>
 <div class="row rise d1" style="margin-bottom:14px">
   <div class="seg">{% for key, label in spans %}<a href="?span={{ key }}&channel={{ channel }}" class="{% if span == key %}on{% endif %}">{{ label|trw:request }}</a>{% endfor %}</div>
   <div class="seg"><a href="?span={{ span }}&channel=all{% if span == 'custom' %}&from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}{% endif %}" class="{% if channel == 'all' %}on{% endif %}">{% t 'All' %}</a><a href="?span={{ span }}&channel=retail{% if span == 'custom' %}&from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}{% endif %}" class="{% if channel == 'retail' %}on{% endif %}">{% t 'Retail' %}</a><a href="?span={{ span }}&channel=wholesale{% if span == 'custom' %}&from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}{% endif %}" class="{% if channel == 'wholesale' %}on{% endif %}">{% t 'Wholesale' %}</a></div>
@@ -14,6 +14,21 @@
   <div class="stat glass"><small>{% t 'Expenses' %}</small><strong>{{ s.expenses|tsh }}</strong><em>{% if channel != 'all' %}{% t 'Shown for all sales' %}{% else %}&nbsp;{% endif %}</em></div>
   <div class="stat glass"><small>{% t 'Stock at cost' %}</small><strong>{{ stock_value|tsh }}</strong><em>&nbsp;</em></div>
 </div>
+<div class="cols rise d2">
+  <section class="card glass"><h2 style="margin-bottom:8px">{% t 'Key points' %}</h2>
+    {% if points %}<ol class="points">{% for p in points %}<li>{{ p }}</li>{% endfor %}</ol>{% else %}<p class="muted small">{% t 'Nothing to compare yet.' %}</p>{% endif %}</section>
+  <section class="card glass"><div class="spread"><h2>{% t 'Last six months' %}</h2><span class="legend"><span class="c1">{% t 'Net sales' %}</span> <span class="c3">{% t 'Net profit' %}</span></span></div>{{ trend_chart }}</section>
+</div>
+<section class="card glass rise" style="margin-bottom:14px"><div class="spread" style="margin-bottom:8px"><h2>{% t 'Compared with the period before' %}</h2><small class="muted">{% day p_start '%d %b' %} {% t 'to' %} {% day p_end '%d %b %Y' %}</small></div>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Line item' %}</th><th class="num">{% t 'This period' %}</th><th class="num hide-m">{% t 'Period before' %}</th><th class="num">{% t 'Change' %}</th><th class="num">%</th><th class="num hide-m">{% t '% of net sales' %}</th></tr></thead><tbody>
+  {% for r in compare %}<tr><td>{% if r.name == 'Net profit' or r.name == 'Gross profit' or r.name == 'Net sales' %}<b>{{ r.name|trw:request }}</b>{% else %}{{ r.name|trw:request }}{% endif %}</td><td class="num">{{ r.now|tsh }}</td><td class="num hide-m">{{ r.before|tsh }}</td>
+    <td class="num {% if r.name == 'Cost of goods sold' or r.name == 'Running expenses' %}{% if r.diff > 0 %}red{% endif %}{% elif r.diff < 0 %}red{% endif %}">{% if r.diff > 0 %}+{% endif %}{{ r.diff|tsh }}</td><td class="num">{% if r.pct is not None %}{% if r.pct > 0 %}+{% endif %}{{ r.pct }}%{% else %}-{% endif %}</td><td class="num hide-m">{{ r.share }}%</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if channel == 'all' and s.expenses %}<div class="grid2" style="margin-top:12px">
+    <div class="mini"><small>{% t 'Fixed costs (staff, rent, phone)' %}</small><b>{{ costs.fixed|tsh }} <span class="muted small">{{ costs.fixed_pct }}%</span></b><small>{% t 'Costs that move with trade' %}: {{ costs.moving|tsh }}</small></div>
+    <div class="mini"><small>{% t 'Break-even sales for the period' %}</small><b>{% if costs.break_even %}{{ costs.break_even|tsh }}{% else %}-{% endif %}</b><small>{% t 'Expenses divided by gross margin.' %}</small></div>
+  </div>{% endif %}
+</section>
 <div class="cols">
 <section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Profit and loss' %}</h2>
 <table class="t"><tbody>
@@ -40,4 +55,9 @@
 {% if top %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Best selling products' %}</h2>
 <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th class="num">{% t 'Qty' %}</th><th class="num">{% t 'Sales value' %}</th><th class="num">{% t 'Gross profit' %}</th></tr></thead><tbody>
 {% for p in top %}<tr><td>{{ p.name }}</td><td class="num">{{ p.qty|qty }} {{ p.unit }}</td><td class="num">{{ p.amount|tsh }}</td><td class="num">{{ p.profit|tsh }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% if stock_rows %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:8px">{% t 'Stock position' %}</h2>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Product' %}</th><th class="num">{% t 'In stock' %}</th><th class="num hide-m">{% t 'Unit cost' %}</th><th class="num">{% t 'Stock value' %}</th><th class="num hide-m">{% t 'Sold, last 30 days' %}</th><th class="num">{% t 'Days left' %}</th><th>{% t 'Action' %}</th></tr></thead><tbody>
+  {% for r in stock_rows %}<tr><td>{{ r.name }}</td><td class="num nowrap">{{ r.stock }}</td><td class="num hide-m">{{ r.unit_cost|tsh }}</td><td class="num">{{ r.value|tsh }}</td><td class="num hide-m">{{ r.sold|qty }} {{ r.sold_unit }}</td>
+    <td class="num {% if r.action == 'Reorder now' %}red{% endif %}">{% if r.days_left is None %}-{% else %}{{ r.days_left }}{% endif %}</td><td>{% if r.action == 'Reorder now' %}<span class="chip amber">{{ r.action|trw:request }}</span>{% else %}<span class="small muted">{{ r.action|trw:request }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div></section>{% endif %}
 {% endblock %}

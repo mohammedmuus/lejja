@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
+import '../../core/printer.dart';
 import '../../core/session.dart';
 import '../../core/widgets.dart';
 import '../owner/owner_staff_screen.dart';
@@ -33,6 +34,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _low = shop['low_alerts'] != false;
     _remind = shop['day_end_reminder'] != false;
     _print = shop['print_after_sale'] != false;
+    _sms = shop['sms_receipt'] == true;
+    ReceiptPrinter.saved().then((v) {
+      if (mounted) setState(() => _printer = v);
+    });
+  }
+
+  bool _sms = false;
+  String? _printer;
+
+  Future<void> _choosePrinter() async {
+    final devices = await ReceiptPrinter.paired();
+    if (!mounted) return;
+    if (devices.isEmpty) {
+      say(context, t('Turn on Bluetooth and pair the printer in the phone settings first.'), error: true);
+      return;
+    }
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          Text(t('Pick the receipt printer'), style: Theme.of(c).textTheme.titleLarge),
+          for (var i = 0; i < devices.length; i++)
+            Line(lead: const Avatar('', icon: Icons.print_outlined), title: devices[i].name, subtitle: devices[i].macAdress, onTap: () => Navigator.pop(c, i)),
+        ]),
+      ),
+    );
+    if (picked == null) return;
+    await ReceiptPrinter.choose(devices[picked]);
+    final saved = await ReceiptPrinter.saved();
+    if (mounted) setState(() => _printer = saved);
+  }
+
+  Future<void> _testPrint() async {
+    final ok = await ReceiptPrinter.test(c['name']!.text.trim(), wide: _paper == '80');
+    if (mounted) say(context, ok ? t('Test print sent.') : t('The printer did not answer. Check it is on and near the phone.'), error: !ok);
   }
 
   @override
@@ -54,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'low_alerts': _low,
         'day_end_reminder': _remind,
         'print_after_sale': _print,
+        'sms_receipt': _sms,
       });
       await books.sync();
       if (mounted) say(context, t('Saved.'));
@@ -138,7 +176,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Align(alignment: Alignment.centerLeft, child: Seg<String>(items: const {'58': '58 mm', '80': '80 mm', 'a4': 'A4'}, value: _paper, onChanged: (v) => setState(() => _paper = v))),
               const SizedBox(height: 12),
               Field(label: t('Words at the bottom'), controller: c['receipt_footer']!),
+              Line(
+                lead: const Avatar('', icon: Icons.print_outlined),
+                title: _printer == null ? t('Bluetooth printer') : _printer!.split('|').first,
+                subtitle: _printer == null ? t('Not chosen yet') : t('Chosen on this phone'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (_printer != null) TextButton(onPressed: _testPrint, child: Text(t('Test print'))),
+                  TextButton(onPressed: _choosePrinter, child: Text(_printer == null ? t('Choose') : t('Change'))),
+                ]),
+              ),
               Toggle(title: t('Print after every sale'), value: _print, onChanged: (v) => setState(() => _print = v)),
+              Toggle(title: t('Send the receipt by SMS when the customer gives a number'), value: _sms, onChanged: (v) => setState(() => _sms = v)),
               Toggle(title: t('Low stock alerts'), value: _low, onChanged: (v) => setState(() => _low = v)),
               Toggle(title: t('Remind me to close the day'), value: _remind, onChanged: (v) => setState(() => _remind = v)),
               const SizedBox(height: 8),

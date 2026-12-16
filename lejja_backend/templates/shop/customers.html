@@ -1,20 +1,42 @@
 {% extends "shop/base.html" %}
 {% block page_title %}{% t 'Customers and credit' %}{% endblock %}
 {% block content %}
-<div class="top rise"><div class="grow"><h1>{% t 'Customers and credit' %}</h1><p>{% t 'Who owes the shop, how much and for how long.' %}</p></div>
-  {% if member.is_owner or 'credit' in member.rights %}<a class="btn main" href="{% url 'shopapp:customer_new' %}">{% icon 'plus' %}{% t 'Add customer' %}</a>{% endif %}</div>
-<div class="stats three rise d1">
-  <div class="stat dark"><small>{% t 'Owed to the shop' %}</small><strong>TSh {{ owed|tsh }}</strong></div>
-  <a class="stat glass" href="?show=overdue"><small>{% t 'Past their days' %}</small><strong class="{% if overdue %}red{% endif %}">{{ overdue }}</strong></a>
-  <div class="stat glass"><small>{% t 'Customers' %}</small><strong>{{ count }}</strong></div>
+<div class="top rise"><div class="grow"><h1>{% t 'Credit' %}</h1><p>{% t 'Who owes the shop, since when, and what they have paid back.' %}</p></div>
+  <div class="row">{% if can_pay and overdue %}<form method="post" data-confirm="{% t 'Send an SMS to every overdue customer?' %}">{% csrf_token %}<input type="hidden" name="action" value="remind_all"><button class="btn">{% icon 'message' 16 %}{% t 'Remind all overdue' %}</button></form>{% endif %}
+  {% if member.is_owner or 'credit' in member.rights %}<a class="btn red" href="{% url 'shopapp:customer_new' %}">{% icon 'plus' %}{% t 'Add customer' %}</a>{% endif %}</div></div>
+<div class="stats rise d1">
+  <div class="stat glass"><small>{% t 'Customers owe you' %}</small><strong>TSh {{ owed|tsh }}</strong></div>
+  <a class="stat glass" href="?show=overdue"><small>{% t 'Over 30 days' %}</small><strong class="{% if over_30 %}red{% endif %}">{{ over_30|tsh }}</strong></a>
+  <div class="stat glass"><small>{% t 'Customers with a balance' %}</small><strong>{{ with_balance }}</strong></div>
+  <div class="stat glass"><small>{% t 'Paid back this month' %}</small><strong>{{ paid_month|tsh }}</strong></div>
 </div>
+<div class="{% if picked %}creditgrid{% endif %}">
 <section class="card glass rise d2">
-  <form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Find customer' %}" style="flex:1;min-width:180px"><input type="hidden" name="show" value="{{ show }}">
-  <div class="seg"><a href="?show=owe" class="{% if show == 'owe' %}on{% endif %}">{% t 'Owe' %}</a><a href="?show=overdue" class="{% if show == 'overdue' %}on{% endif %}">{% t 'Overdue' %}</a><a href="?show=all" class="{% if show == 'all' %}on{% endif %}">{% t 'All' %}</a></div></form>
-  <div class="list">{% for row in page %}{% with c=row.0 i=row.1 %}
-    <a class="item" href="{% url 'shopapp:statement' c.pk %}"><span class="avatar">{{ c.initials }}</span><span class="grow"><b>{{ c.name }}</b><br><span class="small muted">{{ c.area|default:'' }}{% if c.limit %} {% t 'Limit' %} {{ c.limit|tsh }}{% endif %}</span></span>
-    <span class="num"><b>{{ i.owed|tsh }}</b><br>{% if i.overdue %}<span class="chip red">{{ i.days }} {% t 'days' %}</span>{% elif i.owed > 0 %}<span class="small muted">{{ i.days }} {% t 'days' %}</span>{% endif %}</span></a>
-  {% endwith %}{% empty %}<div class="empty">{% t 'No customers here.' %}</div>{% endfor %}</div>
-  {% include "partials/pages.html" %}
+  <form class="row" style="margin-bottom:12px"><label class="infind" style="flex:1;min-width:180px">{% icon 'search' %}<input class="input" name="q" value="{{ q }}" placeholder="{% t 'Search by name or phone' %}"></label><input type="hidden" name="show" value="{{ show }}">
+  <div class="seg"><a href="?show=all" class="{% if show == 'all' %}on{% endif %}">{% t 'All' %}</a><a href="?show=overdue" class="{% if show == 'overdue' %}on{% endif %}">{% t 'Overdue' %}</a><a href="?show=paid" class="{% if show == 'paid' %}on{% endif %}">{% t 'Paid up' %}</a></div></form>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Customer' %}</th><th class="hide-m">{% t 'Phone' %}</th><th class="num">{% t 'Owes' %}</th><th class="num hide-m">{% t 'Oldest unpaid' %}</th><th>{% t 'Status' %}</th></tr></thead><tbody>
+  {% for row in page %}{% with c=row.0 i=row.1 %}
+    <tr class="{% if picked and picked.c.pk == c.pk %}on{% endif %}"><td><a class="row link" style="gap:8px;flex-wrap:nowrap" href="?c={{ c.pk }}&show={{ show }}{% if q %}&q={{ q|urlencode }}{% endif %}"><span class="avatar sm">{{ c.initials }}</span><b>{{ c.name }}</b></a></td>
+      <td class="hide-m nowrap">{{ c.phone }}</td><td class="num"><b>{% if i.owed > 0 %}{{ i.owed|tsh }}{% else %}{% t 'Paid up' %}{% endif %}</b></td>
+      <td class="num hide-m">{% if i.owed > 0 %}{{ i.days }} {% t 'days' %}{% endif %}</td>
+      <td>{% if i.overdue %}<span class="chip red">{% t 'Overdue' %}</span>{% elif i.owed > 0 %}<span class="chip">{% t 'On time' %}</span>{% else %}<span class="chip">{% t 'Clear' %}</span>{% endif %}</td></tr>
+  {% endwith %}{% empty %}<tr><td colspan="5" class="empty">{% t 'No customers here.' %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="spread" style="margin-top:8px"><small class="muted">{{ count }} {% t 'customers with an account' %}</small>{% include "partials/pages.html" %}</div>
 </section>
+{% if picked %}{% with c=picked.c i=picked.info %}
+<aside class="card glass rise d3 credpanel">
+  <div class="spread"><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="avatar">{{ c.initials }}</span><div><b>{{ c.name }}</b><br><small class="muted">{{ c.phone }}</small></div></div><a class="btn sm ghost" href="?show={{ show }}" aria-label="{% t 'Close' %}">&times;</a></div>
+  <div class="spread" style="margin-top:12px"><small class="muted">{% t 'Owes' %}</small><strong class="big">TSh {{ i.owed|tsh }}</strong></div>
+  {% if i.owed > 0 %}<small class="muted">{{ i.days }} {% t 'days since the oldest unpaid sale' %}</small>{% endif %}
+  {% if c.limit %}<div class="spread small muted" style="margin-top:10px"><span>{% t 'Credit limit used' %}</span><span>{% t 'Limit' %} {{ c.limit|tsh }}</span></div><i class="bar"><b style="width:{{ picked.used }}%" class="{% if i.over_limit %}red{% endif %}"></b></i>{% endif %}
+  <div class="list compact" style="margin-top:10px">{% for r in picked.lines %}<div class="item"><span class="small muted nowrap">{% day r.when '%d %b' %}</span><span class="grow small">{{ r.what }}</span><b class="small">{% if r.paid %}-{{ r.paid|tsh }}{% elif r.bought %}+{{ r.bought|tsh }}{% endif %}</b></div>{% endfor %}</div>
+  {% if can_pay and i.owed > 0 %}<form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="pay"><input type="hidden" name="customer" value="{{ c.pk }}">
+    <div class="seg full" role="radiogroup">{% for amt in picked.quick %}<label><input type="radio" name="amount" value="{{ amt }}" {% if forloop.first %}checked{% endif %}><span>{% if forloop.first %}{% t 'Full' %} {% endif %}{{ amt|tsh }}</span></label>{% endfor %}</div>
+    <div class="pay three" role="radiogroup"><label><input type="radio" name="method" value="cash" checked><span>{% t 'Cash' %}</span></label><label><input type="radio" name="method" value="mpesa"><span>M-Pesa</span></label><label><input type="radio" name="method" value="bank"><span>{% t 'Bank' %}</span></label></div>
+    <button class="btn red" style="width:100%">{% t 'Record payment' %}</button></form>
+    <form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="remind"><input type="hidden" name="customer" value="{{ c.pk }}"><button class="btn" style="width:100%">{% icon 'message' 16 %}{% t 'Send reminder by SMS' %}</button></form>{% endif %}
+  <a class="btn ghost" style="width:100%;margin-top:8px" href="{% url 'shopapp:statement' c.pk %}">{% t 'See full statement' %}</a>
+</aside>{% endwith %}{% endif %}
+</div>
 {% endblock %}

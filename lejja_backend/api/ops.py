@@ -128,7 +128,23 @@ def _sale(member, op_id, data):
     lines = data.get("lines") if isinstance(data.get("lines"), list) else []
     sale = sales.record(shop, member, lines, channel=data.get("channel", "retail"), method=data.get("method", "cash"), customer=customer,
                         discount=_int(data.get("discount")), sale_id=op_id, when=_when(data.get("at")))
+    _sms_receipt(shop, sale, customer)
     return {"number": sale.number, "total": sale.total}
+
+
+def _sms_receipt(shop, sale, customer):
+    """When the shop turned it on, the customer who gave a number gets a short receipt by SMS once the sale is saved."""
+    if not (shop.sms_receipt and customer and customer.phone):
+        return
+    from django.db import transaction
+
+    from outbox.send import text
+
+    if shop.lang == "en":
+        body = f"{shop.name}: receipt {sale.number}, TSh {sale.total:,}. Thank you."
+    else:
+        body = f"{shop.name}: risiti {sale.number}, TSh {sale.total:,}. Asante."
+    transaction.on_commit(lambda: text(customer.phone, body, kind="receipt", shop=shop))
 
 
 def _quote(member, op_id, data):

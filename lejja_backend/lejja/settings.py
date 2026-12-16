@@ -271,3 +271,6 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "WARNING")},
 }
 CSRF_FAILURE_VIEW = "website.views.csrf_failure"
+
+# Key for the scheduled-job links (/cron/<job>/?key=...). Leave empty to turn the links off.
+CRON_KEY = env("CRON_KEY")

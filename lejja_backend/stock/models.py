@@ -4,6 +4,8 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from lejja.storage import private_storage
+
 KINDS = [
     ("piece", "Counted one by one"),
     ("pack", "Packs with a set number inside"),
@@ -45,6 +47,7 @@ class Product(models.Model):
     loose = models.DecimalField(max_digits=12, decimal_places=3, default=0)
     avg_cost = models.DecimalField(max_digits=14, decimal_places=4, default=0, help_text="Average buying cost of one unit")
     sold_count = models.PositiveIntegerField(default=0, help_text="Sales so far, to put best sellers first")
+    photo = models.ImageField(upload_to="products/%Y/%m/", storage=private_storage, blank=True)
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, db_index=True)
