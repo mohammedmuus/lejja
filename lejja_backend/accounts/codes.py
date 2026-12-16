@@ -47,19 +47,20 @@ def _sms(purpose, code, minutes, lang, extra):
                 f"Ingia {extra.get('link', '')} kwa namba hii ya simu na nenosiri hilo, kisha uchague nenosiri lako. Linafanya kazi kwa saa {hours}." if sw else
                 f"{extra.get('owner', '')} added you to {extra.get('shops', 'a shop')} on Lejja. Your temporary password is {code}. "
                 f"Sign in at {extra.get('link', '')} with this number and that password, then choose your own. It works for {hours} hours.")
+    link = extra.get("link", "")
     if purpose == "reset":
-        return (f"{code} ni namba ya kuweka nenosiri la Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
-                f"{code} is your code to set your Lejja password. It ends in {minutes} minutes. Do not share it with anyone.")
+        return (f"Nenosiri lako la muda la Lejja ni {code}. Liandike {link} kisha uchague nenosiri jipya. Linaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
+                f"Your temporary Lejja password is {code}. Type it at {link} and choose a new password. It ends in {minutes} minutes. Do not share it with anyone.")
     if purpose == "signup":
-        return (f"{code} ni namba ya kufungua duka lako Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
-                f"{code} is your code to open your shop on Lejja. It ends in {minutes} minutes. Do not share it with anyone.")
+        return (f"Nenosiri lako la muda la kufungua duka Lejja ni {code}. Liandike {link} kisha uchague nenosiri lako. Linaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
+                f"Your temporary password to open your shop on Lejja is {code}. Type it at {link} and choose your own password. It ends in {minutes} minutes. Do not share it with anyone.")
     return (f"{code} ni namba yako ya kuingia Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
             f"{code} is your Lejja code. It ends in {minutes} minutes. Do not share it with anyone.")
 
 
 def _subject(purpose, code, lang):
     sw = lang == "sw"
-    if purpose == "invite":
+    if purpose in ("invite", "signup", "reset"):
         return "Nenosiri lako la muda la Lejja" if sw else "Your temporary Lejja password"
     return f"{code} ni namba yako ya Lejja" if sw else f"{code} is your Lejja code"
 
@@ -81,7 +82,12 @@ def send(target, purpose, user=None, payload=None, lang="sw", extra=None):
     channel = "email" if is_email(target) else "sms"
     record, code = LoginCode.issue(target, channel, purpose, user=user, payload=payload)
     minutes = config.code_minutes
-    extra = extra or {}
+    extra = dict(extra or {})
+    if purpose in ("signup", "reset") and "link" not in extra:
+        from django.conf import settings as dj
+        from django.urls import reverse
+
+        extra["link"] = dj.SITE_URL.rstrip("/") + reverse("shopapp:code")
     if channel == "sms":
         text(target, _sms(purpose, code, minutes, lang, extra), kind="code")
     else:
@@ -120,19 +126,24 @@ def check_set(target, code):
     return _verify(target, records[0] if records else None, code, config)
 
 
-def peek_set(target, code):
+def peek(target, purposes, code):
     """
-    The invitation or reset record when a temporary password typed at sign in
-    is right, without spending it, so the person can then choose their own
-    password. Wrong guesses count toward the same pause as wrong codes.
+    The record when a temporary password is right, without spending it, so the
+    person can then choose their own password. Wrong guesses count toward the
+    same pause as wrong codes.
     """
     config = settings_()
     wait = paused_for(target)
     if wait:
         raise CodeError("Too many wrong codes. Wait a little, then ask for a new code.", wait)
-    records = [r for r in LoginCode.objects.filter(target=target, purpose__in=("reset", "invite"), used_at__isnull=True).order_by("-created_at")[:3]
+    records = [r for r in LoginCode.objects.filter(target=target, purpose__in=purposes, used_at__isnull=True).order_by("-created_at")[:3]
                if r.is_valid()]
     return _verify(target, records[0] if records else None, code, config, use=False)
+
+
+def peek_set(target, code):
+    """A temporary password from an invitation or a forgotten password, checked without spending it."""
+    return peek(target, ("reset", "invite"), code)
 
 
 def _verify(target, record, code, config, use=True):

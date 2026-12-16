@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.contrib.auth.hashers import make_password
 from django.contrib.auth import login, logout
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -90,7 +89,6 @@ def signup(request):
     data = {k: request.POST.get(k, "").strip()[:254] for k in ("name", "target")}
     shops = _shops_from(request.POST)
     target = codes.clean_target(data["target"])
-    password, again = request.POST.get("password", ""), request.POST.get("password2", "")
     error = ""
     if not site.signup_open:
         error = "New shops cannot sign up right now. Please try again soon."
@@ -100,12 +98,10 @@ def signup(request):
         error = "Type your phone number or email."
     elif User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
         error = "This number or email already has a Lejja account. Sign in instead."
-    else:
-        error = passwords.problem(password, again)
     if not error and over_limit(f"web-code:{_ip(request)}", 10, 900):
         error = "Too many codes asked for. Please wait a few minutes."
     if not error:
-        payload = {"name": data["name"][:120], "shops": shops, "password": make_password(password)}
+        payload = {"name": data["name"][:120], "shops": shops}
         try:
             codes.send(target, "signup", payload=payload, lang=request.lang)
             return _start(request, target, "signup")
@@ -162,18 +158,24 @@ def password(request):
 
 
 def code(request):
+    """
+    Two steps. First the temporary password we sent (or the one from an
+    invitation); it is checked but kept. Then the person chooses their own
+    password, and only then is it spent and the account opened or updated.
+    """
     target, purpose = request.session.get("code_target"), request.session.get("code_purpose")
     if not target or purpose not in ("signup", "reset"):
         return redirect("shopapp:signin")
     config = PlatformSettings.load()
     shown = mask_email(target) if is_email(target) else masked(target)
     invite = purpose == "reset" and codes.pending_invite(target) is not None
-    temp = purpose == "reset" and bool(request.session.get("temp_code"))
+    temp = request.session.get("temp_code") or ""
     context = {"shown": shown, "channel": "email" if is_email(target) else "sms", "minutes": config.code_minutes, "wait": config.resend_seconds,
-               "purpose": purpose, "invite": invite, "temp": temp}
+               "purpose": purpose, "invite": invite, "temp": bool(temp)}
     if request.method != "POST":
         return render(request, "shop/code.html", context)
     if request.POST.get("action") == "resend":
+        request.session.pop("temp_code", None)
         try:
             from accounts.models import LoginCode
 
@@ -182,41 +184,51 @@ def code(request):
             else:
                 previous = LoginCode.objects.filter(target=target, purpose="signup").order_by("-created_at").first()
                 codes.send(target, "signup", payload=previous.payload if previous else None, lang=request.lang)
-            messages.success(request, tr("We sent a new code.", request.lang))
+            messages.success(request, tr("We sent a new temporary password.", request.lang))
         except codes.CodeError as error:
             context["wait"] = error.wait
             messages.error(request, tr(str(error), request.lang))
-        return render(request, "shop/code.html", {**context, "invite": False})
+        return render(request, "shop/code.html", {**context, "invite": False, "temp": False})
     if over_limit(f"web-check:{_ip(request)}", 25, 900):
         messages.error(request, tr("Too many attempts. Please wait a few minutes.", request.lang))
         return render(request, "shop/code.html", {**context, "wait": 0})
-    if purpose == "reset":
-        user = _account(target)
-        problem = passwords.problem(request.POST.get("password", ""), request.POST.get("password2", ""), user)
-        if user is None or problem:
-            messages.error(request, tr(problem or "No Lejja account uses this number or email. Open your shop first.", request.lang))
-            return render(request, "shop/code.html", {**context, "wait": 0})
+    if not temp:
+        # Step one: the temporary password, checked without spending it.
+        typed = request.POST.get("code", "")[:20]
         try:
-            codes.check_set(target, request.session.get("temp_code") if temp else request.POST.get("code", ""))
+            codes.peek(target, ("signup",) if purpose == "signup" else ("reset", "invite"), typed)
         except codes.CodeError as error:
-            request.session.pop("temp_code", None)
             messages.error(request, tr(str(error), request.lang))
-            return render(request, "shop/code.html", {**context, "temp": False, "wait": 0})
+            return render(request, "shop/code.html", {**context, "wait": 0})
+        request.session["temp_code"] = typed
+        return redirect("shopapp:code")
+    # Step two: their own password.
+    user = _account(target) if purpose == "reset" else None
+    if purpose == "reset" and user is None:
+        messages.error(request, tr("No Lejja account uses this number or email. Open your shop first.", request.lang))
+        return redirect(reverse("shopapp:signin") + "?tab=signup")
+    password = request.POST.get("password", "")
+    problem = passwords.problem(password, request.POST.get("password2", ""), user)
+    if problem:
+        messages.error(request, tr(problem, request.lang))
+        return render(request, "shop/code.html", {**context, "wait": 0})
+    try:
+        record = codes.check_set(target, temp) if purpose == "reset" else codes.check(target, "signup", temp)
+    except codes.CodeError as error:
         request.session.pop("temp_code", None)
-        passwords.set_new(user, request.POST["password"])
+        messages.error(request, tr(str(error), request.lang))
+        return render(request, "shop/code.html", {**context, "temp": False, "wait": 0})
+    request.session.pop("temp_code", None)
+    if purpose == "reset":
+        passwords.set_new(user, password)
         user.refresh_from_db()
         log(request, "changed", "Shop account", "Password set", actor=user, platform=False)
         messages.success(request, tr("Your password is set.", request.lang))
         return _finish(request, user, "new password")
-    try:
-        record = codes.check(target, "signup", request.POST.get("code", ""))
-    except codes.CodeError as error:
-        messages.error(request, tr(str(error), request.lang))
-        return render(request, "shop/code.html", {**context, "wait": 0})
     if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
         messages.error(request, tr("This number or email already has a Lejja account. Sign in instead.", request.lang))
         return redirect(reverse("shopapp:signin") + "?tab=signin")
-    user, made = create_owner(target, record, request.lang, request.theme)
+    user, made = create_owner(target, record, request.lang, request.theme, password=password)
     for shop in made:
         log(request, "created", f"Shop: {shop.name}", f"New shop {shop.number}, trial started", actor=user, shop=shop, platform=False)
     if len(made) == 1:
@@ -224,8 +236,8 @@ def code(request):
     return _finish(request, user, "new shop", welcome=len(made) == 1)
 
 
-def create_owner(target, record, lang, theme=""):
-    """The account and shops from a confirmed sign up code. The code's saved details are wiped once used."""
+def create_owner(target, record, lang, theme="", password=""):
+    """The account, with the password the owner chose, and shops from a confirmed temporary password. The saved details are wiped once used."""
     from accounts.models import LoginCode
 
     data = record.payload or {}
@@ -234,8 +246,8 @@ def create_owner(target, record, lang, theme=""):
     with transaction.atomic():
         fields = {"email": target} if is_email(target) else {"phone": target}
         user = User.objects.create_user(name=data.get("name", "")[:120], lang=lang, theme=theme, **fields)
-        if data.get("password"):
-            user.password = data["password"]
+        if password:
+            user.set_password(password)
             user.save(update_fields=["password"])
         made = [open_shop(user, r.get("name", "")[:120], r.get("area", "")[:120], r.get("sells", "both"), phone=fields.get("phone", ""),
                           email=fields.get("email", "")) for r in rows[:MAX_SHOPS] if r.get("name")]
@@ -252,7 +264,7 @@ def _finish(request, user, how, welcome=False):
         messages.success(request, tr("Welcome back. Your account will not be deleted.", request.lang))
     if shop:
         request.session["shop"] = shop
-    for key in ("code_target", "code_purpose"):
+    for key in ("code_target", "code_purpose", "temp_code"):
         request.session.pop(key, None)
     if user.lang:
         request.lang = user.lang

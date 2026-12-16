@@ -41,7 +41,6 @@ class _SignInScreenState extends State<SignInScreen> {
   Timer? _timer;
   final _target = TextEditingController();
   final _password = TextEditingController();
-  final _again = TextEditingController();
   final _name = TextEditingController();
   final _code = TextEditingController();
   final List<_ShopRow> _shops = [_ShopRow()];
@@ -56,7 +55,7 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in [_target, _password, _again, _name, _code]) {
+    for (final c in [_target, _password, _name, _code]) {
       c.dispose();
     }
     for (final r in _shops) {
@@ -114,10 +113,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _send() async {
     final session = SessionScope.read(context);
-    if (_password.text != _again.text) {
-      setState(() => _error = t('The two passwords are not the same.'));
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
@@ -127,8 +122,6 @@ class _SignInScreenState extends State<SignInScreen> {
         'target': _target.text.trim(),
         'purpose': 'signup',
         'name': _name.text.trim(),
-        'password': _password.text,
-        'password2': _again.text,
         'shops': [
           for (final r in _shops)
             if (r.name.text.trim().isNotEmpty) {'name': r.name.text.trim(), 'area': r.area.text.trim(), 'sells': r.sells},
@@ -144,21 +137,19 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  /// Step one: the temporary password we sent is checked and kept; then the owner chooses their own password.
   Future<void> _verify() async {
     final session = SessionScope.read(context);
-    if (_code.text.trim().length != 6) return;
+    final temp = _code.text.trim();
+    if (temp.length < 6) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final data = await session.api.post('/auth/verify/', auth: false, body: {
-        'target': _target.text.trim(),
-        'purpose': 'signup',
-        'code': _code.text.trim(),
-        ...await session.deviceFields(),
-      });
-      await session.accept(data);
+      await session.api.post('/auth/verify/', auth: false, body: {'target': _target.text.trim(), 'purpose': 'signup', 'code': temp});
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SetPasswordScreen(target: _target.text.trim(), temp: temp, purpose: 'signup')));
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -273,12 +264,10 @@ class _SignInScreenState extends State<SignInScreen> {
           child: SoftButton(label: t('Add another shop'), icon: Icons.add_rounded, onTap: () => setState(() => _shops.add(_ShopRow()))),
         ),
       const SizedBox(height: 12),
-      Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678'),
-      Field(label: t('Password'), controller: _password, password: true, newPassword: true),
-      Field(label: t('Password again'), controller: _again, password: true, newPassword: true, error: _error),
-      Text(t('At least 8 characters, with letters as well as numbers.'), style: text.bodySmall),
+      Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678', error: _error),
+      Text(t('We send you a temporary password by SMS or email. Type it in, then choose your own password.'), style: text.bodySmall),
       const SizedBox(height: 12),
-      MainButton(label: t('Send me a code'), icon: Icons.sms_outlined, busy: _busy, onTap: _send),
+      MainButton(label: t('Send me a temporary password'), icon: Icons.sms_outlined, busy: _busy, onTap: _send),
     ]);
   }
 
@@ -318,22 +307,21 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget _codeForm(BuildContext context, Pal p) {
     final text = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('Enter the code'), style: text.titleLarge),
+      Text(t('Enter the temporary password'), style: text.titleLarge),
       const SizedBox(height: 4),
-      Text('${t('We sent a 6 digit code.')} ${_target.text.trim()}', style: text.bodySmall),
+      Text('${t('We sent a temporary password.')} ${_target.text.trim()}', style: text.bodySmall),
       const SizedBox(height: 14),
       TextField(
         controller: _code,
         autofocus: true,
-        keyboardType: TextInputType.number,
+        autocorrect: false,
+        enableSuggestions: false,
         textAlign: TextAlign.center,
+        textCapitalization: TextCapitalization.characters,
         autofillHints: const [AutofillHints.oneTimeCode],
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-        style: TextStyle(fontFamily: 'Jakarta', fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 12, color: p.strong),
-        decoration: InputDecoration(hintText: '000000', errorText: _error),
-        onChanged: (v) {
-          if (v.length == 6) _verify();
-        },
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')), LengthLimitingTextInputFormatter(8)],
+        style: TextStyle(fontFamily: 'Jakarta', fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 6, color: p.strong),
+        decoration: InputDecoration(errorText: _error),
       ),
       const SizedBox(height: 12),
       MainButton(label: t('Continue'), busy: _busy, onTap: _verify),
@@ -341,7 +329,7 @@ class _SignInScreenState extends State<SignInScreen> {
       Row(children: [
         TextButton(onPressed: () => setState(() => _codeStep = false), child: Text(t('Back'))),
         const Spacer(),
-        TextButton(onPressed: _wait > 0 || _busy ? null : _send, child: Text(_wait > 0 ? '${t('Send a new code')} ($_wait)' : t('Send a new code'))),
+        TextButton(onPressed: _wait > 0 || _busy ? null : _send, child: Text(_wait > 0 ? '${t('Send a new one')} ($_wait)' : t('Send a new one'))),
       ]),
     ]);
   }

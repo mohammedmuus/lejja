@@ -120,6 +120,8 @@ CODE_PURPOSES = [("signin", "Sign in"), ("signup", "Sign up"), ("reset", "Set or
 INVITE_HOURS = 48
 TEMP_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 TEMP_LENGTH = 8
+# Opening an account, an invitation and a forgotten password all send a temporary password; the person then chooses their own.
+TEMP_PURPOSES = ("signup", "invite", "reset")
 
 
 def temp_code():
@@ -161,7 +163,7 @@ class LoginCode(models.Model):
     @classmethod
     def issue(cls, target, channel, purpose, user=None, payload=None):
         cls.objects.filter(target=target, purpose=purpose, used_at__isnull=True).update(used_at=timezone.now())
-        if purpose == "invite":
+        if purpose in TEMP_PURPOSES:
             # A temporary password: eight letters and numbers that cannot be mistaken for each other.
             code = temp_code()
         else:

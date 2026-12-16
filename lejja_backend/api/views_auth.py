@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -122,7 +121,7 @@ def code_start(request):
         except codes.CodeError as error:
             if not error.recent:
                 return fail(str(error), 429, request=request, wait=error.wait)
-        return ok(answer, "We sent a 6 digit code.", request=request)
+        return ok(answer, "We sent a temporary password.", request=request)
     if not SiteSettings.load().signup_open:
         return fail("New shops cannot sign up right now. Please try again soon.", 403, request=request)
     if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
@@ -130,11 +129,7 @@ def code_start(request):
     name, shops = text(request, "name", 120), _shops_payload(request)
     if not name or not shops:
         return fail("Type your name and the shop's name.", request=request)
-    password = str(request.data.get("password") or "")[:128]
-    problem = passwords.problem(password, str(request.data.get("password2", password) or "")[:128])
-    if problem:
-        return fail(problem, request=request)
-    payload = {"name": name, "shops": shops, "password": make_password(password)}
+    payload = {"name": name, "shops": shops}
     try:
         codes.send(target, "signup", payload=payload, lang=lang(request))
     except codes.CodeError as error:
@@ -161,38 +156,45 @@ def _signed_in(request, user, how):
 @api_view(["POST"])
 @public
 def code_verify(request):
-    """Confirms a code: opens the account and its shops, or sets a new password. Either way the person is signed in."""
+    """
+    Two steps, like the web. Without a password: checks the temporary password
+    and keeps it, answering next=password. With a password: spends it, then
+    opens the account and its shops or sets the new password, and signs in.
+    """
     target = codes.clean_target(text(request, "target", 254))
     purpose = text(request, "purpose", 10)
     if purpose not in ("signup", "reset"):
         return fail("Sign in with your phone number or email and your password. Update the app if you do not see the password box.", 400, request=request)
     if limited(request, "code-check", 20, 900):
         return fail("Too many attempts. Please wait a few minutes.", 429, request=request)
-    if purpose == "reset":
-        user = _account(target)
-        password = str(request.data.get("password") or "")[:128]
-        problem = passwords.problem(password, str(request.data.get("password2", password) or "")[:128], user)
-        if user is None:
-            return fail("No Lejja account uses this number or email. Open your shop first.", 404, request=request, reason="missing")
-        if problem:
-            return fail(problem, request=request)
+    typed = text(request, "code", 12)
+    user = _account(target) if purpose == "reset" else None
+    if purpose == "reset" and user is None:
+        return fail("No Lejja account uses this number or email. Open your shop first.", 404, request=request, reason="missing")
+    password = str(request.data.get("password") or "")[:128]
+    if not password:
         try:
-            codes.check_set(target, text(request, "code", 12))
+            codes.peek(target, ("signup",) if purpose == "signup" else ("reset", "invite"), typed)
         except codes.CodeError as error:
             return fail(str(error), 401 if not error.wait else 429, request=request, wait=error.wait)
+        return ok({"next": "password"}, "Now choose your own password.", request=request)
+    problem = passwords.problem(password, str(request.data.get("password2", password) or "")[:128], user)
+    if problem:
+        return fail(problem, request=request)
+    try:
+        record = codes.check_set(target, typed) if purpose == "reset" else codes.check(target, "signup", typed)
+    except codes.CodeError as error:
+        return fail(str(error), 401 if not error.wait else 429, request=request, wait=error.wait)
+    if purpose == "reset":
         passwords.set_new(user, password)
         user.refresh_from_db()
         log(request._request, "changed", "Shop account", "Password set", actor=user, platform=False)
         return _signed_in(request, user, "new password")
-    try:
-        record = codes.check(target, "signup", text(request, "code", 6))
-    except codes.CodeError as error:
-        return fail(str(error), 401 if not error.wait else 429, request=request, wait=error.wait)
     if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
         return fail("This number or email already has a Lejja account. Sign in instead.", 409, request=request)
     from shopapp.views_auth import create_owner
 
-    user, made = create_owner(target, record, lang(request))
+    user, made = create_owner(target, record, lang(request), password=password)
     for shop in made:
         log(request._request, "created", f"Shop: {shop.name}", f"New shop {shop.number}, trial started", actor=user, shop=shop, platform=False)
     return _signed_in(request, user, "new shop")
