@@ -40,6 +40,14 @@ READ_ONLY_ALLOWED = {"api:plan_pay", "api:signout", "api:support_new", "api:supp
 READ_ONLY_NOTE = "Your plan has ended, so the shop is read only. Pay for the plan to keep recording sales."
 
 
+# The menu each shop call belongs to. A staff member without the menu is refused, whatever the app sends.
+VIEW_RIGHTS = {
+    "api:expense_receipt": "expenses", "api:move_void": "stock", "api:stock_card": "stock", "api:statement": "customers", "api:remind": "customers",
+    "api:close_figures": "close", "api:report_summary": "profit", "api:report_estimates": "estimates",
+}
+NO_RIGHT = "You do not have this menu in this shop. Ask the owner."
+
+
 class IsShopMember(BasePermission):
     """
     The shop comes from the X-Shop header and must be one the account works in.
@@ -63,6 +71,10 @@ class IsShopMember(BasePermission):
         if member is None or member.shop.state != "active":
             return False
         request.member, request.shop = member, member.shop
+        match = getattr(request, "resolver_match", None)
+        right = VIEW_RIGHTS.get(match.view_name) if match else None
+        if right and not member.may(right):
+            raise PermissionDenied(NO_RIGHT)
         if request.method not in SAFE_METHODS and plan_of(member.shop).read_only:
             match = getattr(request, "resolver_match", None)
             if not (match and match.view_name in READ_ONLY_ALLOWED):

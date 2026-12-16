@@ -46,7 +46,7 @@ class _ShellState extends State<Shell> {
         session.flash = null;
       }
       if (session.offerUnlock) offerUnlock(context);
-      offerProductPicker(context);
+      if (SessionScope.read(context).books?.may('stock') ?? false) offerProductPicker(context);
     });
   }
 
@@ -57,11 +57,12 @@ class _ShellState extends State<Shell> {
     return ListenableBuilder(
       listenable: books,
       builder: (context, _) {
+        // Each tab shows only when the owner gave this person that menu; the server refuses the rest anyway.
         final tabs = [
-          _Tab(t('Sell'), Icons.shopping_bag_outlined, const SellScreen()),
-          _Tab(t('Expense'), Icons.account_balance_wallet_outlined, const ExpenseScreen()),
-          _Tab(t('Stock'), Icons.inventory_2_outlined, const StockScreen()),
-          _Tab(t('Credit'), Icons.person_add_alt_outlined, const CreditScreen()),
+          if (books.may('sell')) _Tab(t('Sell'), Icons.shopping_bag_outlined, const SellScreen()),
+          if (books.may('expenses')) _Tab(t('Expense'), Icons.account_balance_wallet_outlined, const ExpenseScreen()),
+          if (books.may('stock')) _Tab(t('Stock'), Icons.inventory_2_outlined, const StockScreen()),
+          if (books.may('customers')) _Tab(t('Credit'), Icons.person_add_alt_outlined, const CreditScreen()),
           // Reports, Estimates, Close the day, Settings and search live under More, as phone apps do.
           _Tab(t('More'), Icons.more_horiz_rounded, const MoreScreen()),
         ];
@@ -124,6 +125,10 @@ class _TopBar extends StatelessWidget {
           ]),
         ),
         ?status,
+        if (session.manyShops) ...[
+          const SizedBox(width: 6),
+          IconBox(icon: Icons.storefront_outlined, label: session.isOwner ? t('All shops') : t('Change shop'), size: 34, onTap: session.showShops),
+        ],
         const SizedBox(width: 6),
         PrefToggles(onLang: (l) => session.setLang(l), onTheme: session.toggleTheme),
         const SizedBox(width: 6),

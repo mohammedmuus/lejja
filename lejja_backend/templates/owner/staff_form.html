@@ -1,0 +1,29 @@
+{% extends "owner/base.html" %}
+{% block page_title %}{% if person %}{{ person.name }}{% else %}{% t 'Add staff' %}{% endif %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:owner_staff' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% if person %}{{ person.name }}{% else %}{% t 'Add staff' %}{% endif %}</h1>
+  <p>{% if person %}{{ person.contact }}{% else %}{% t 'We send them a temporary password and the sign in link by email or SMS. When they sign in with it, they choose their own password.' %}{% endif %}</p></div></div>
+<form method="post" class="cols rise d1" data-staff-form data-defaults="{{ defaults }}">{% csrf_token %}
+<section class="card glass">
+  <h2 style="margin-bottom:10px">{% t 'Who' %}</h2>
+  <label class="field"><span>{% t 'Name' %}</span><input name="name" value="{{ name|default:'' }}" required maxlength="120"></label>
+  {% if not person %}<label class="field"><span>{% t 'Phone number or email' %}</span><input name="contact" value="{{ contact|default:'' }}" required autocomplete="off" placeholder="0712 345 678"></label>{% endif %}
+  <label class="field"><span>{% t 'Role' %}</span><select name="role" data-role>{% for v, l in roles %}<option value="{{ v }}" {% if v == role %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select></label>
+  <div class="label" style="margin-top:6px">{% t 'Shops they work in' %}</div>
+  <div class="list scroll" style="max-height:260px">{% for s in shops %}<label class="check"><input type="checkbox" name="shops" value="{{ s.pk }}" {% if s.pk|stringformat:'s' in picked %}checked{% endif %}><span><b>{{ s.name }}</b>{% if s.area %} <span class="muted small">{{ s.area }}</span>{% endif %}</span></label>{% endfor %}</div>
+  <p class="muted small" style="margin-top:8px">{% t 'When they work in more than one shop, they pick the shop after signing in.' %}</p>
+</section>
+<section class="card glass">
+  <h2 style="margin-bottom:4px">{% t 'What they may open' %}</h2>
+  <p class="muted small" style="margin-bottom:10px">{% t 'A menu that is off is hidden, and its pages cannot be opened, even by typing the address.' %}</p>
+  <div class="label">{% t 'Menus' %}</div>
+  {% for v, l in menus %}<label class="check"><input type="checkbox" name="rights" value="{{ v }}" {% if v in rights %}checked{% endif %}><span><b>{{ l|trw:request }}</b></span></label>{% endfor %}
+  <div class="label" style="margin-top:10px">{% t 'May also' %}</div>
+  {% for v, l in actions %}<label class="check"><input type="checkbox" name="rights" value="{{ v }}" {% if v in rights %}checked{% endif %}><span><b>{{ l|trw:request }}</b></span></label>{% endfor %}
+  <p class="muted small" style="margin-top:8px">{% t 'Voiding a sale or expense is for the owner only.' %}</p>
+  <div class="row end" style="margin-top:14px"><a class="btn ghost" href="{% url 'shopapp:owner_staff' %}">{% t 'Cancel' %}</a><button class="btn main">{% icon 'check' %}{% t 'Save' %}</button></div>
+</section>
+</form>
+{% if person %}<form method="post" action="{% url 'shopapp:owner_staff_remove' person.public_id %}" class="card glass rise" style="margin-top:14px" data-confirm="{% t 'Remove this person from all your shops?' %}">{% csrf_token %}
+  <div class="spread"><span class="muted small">{% t 'They can no longer sign in to your shops. The sales and records they made stay in the books.' %}</span><button class="btn sm red">{% t 'Remove from all shops' %}</button></div></form>{% endif %}
+{% endblock %}

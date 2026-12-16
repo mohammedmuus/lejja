@@ -12,11 +12,14 @@ import 'store.dart';
 /// One error shape for every failure, so screens only show [message] and
 /// put [fields] under the matching inputs.
 class ApiError implements Exception {
-  ApiError(this.message, {this.status = 0, this.fields = const {}});
+  ApiError(this.message, {this.status = 0, this.fields = const {}, this.reason = ''});
 
   final String message;
   final int status;
   final Map<String, String> fields;
+
+  /// Why a sign in failed: missing (no account), wrong, locked or unset (no password yet).
+  final String reason;
 
   bool get offline => status == 0;
 
@@ -267,7 +270,7 @@ class Api {
         : status >= 500
             ? t('Something went wrong on our side. Please try again in a moment.')
             : t('Please check the details and try again.');
-    return ApiError(message, status: status, fields: fields);
+    return ApiError(message, status: status, fields: fields, reason: data['reason'] is String ? data['reason'] as String : '');
   }
 
   ApiError _offline() => ApiError(t('Check your internet connection and try again.'));

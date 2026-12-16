@@ -1,0 +1,16 @@
+{% extends "owner/base.html" %}
+{% block page_title %}{% t 'Staff' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Staff' %}</h1><p>{% t 'People who work in your shops. Each one sees only the shops and menus you pick.' %}</p></div>
+  <a class="btn main" href="{% url 'shopapp:owner_staff_new' %}">{% icon 'plus' %}{% t 'Add staff' %}</a></div>
+<section class="card glass rise d1">
+  <form class="row" style="gap:6px;margin-bottom:12px;max-width:420px;flex-wrap:nowrap" role="search"><input type="search" class="input" style="flex:1;min-width:0" name="q" value="{{ q }}" placeholder="{% t 'Name, phone, email or shop' %}" aria-label="{% t 'Search' %}"><button class="btn sm">{% t 'Find' %}</button></form>
+  <div class="list">{% for r in page %}<div class="item"><span class="avatar">{{ r.user.initials }}</span>
+    <span class="grow"><b>{{ r.user.name }}</b> <span class="chip">{{ r.role_label|trw:request }}</span>{% if not r.ready %} <span class="chip amber">{% t 'Password not set yet' %}</span>{% endif %}<br>
+    <span class="small muted">{{ r.user.contact }}. {% for s in r.shops %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span>
+    <span class="row" style="gap:6px">{% if not r.ready %}<form method="post" action="{% url 'shopapp:owner_staff_invite' r.user.public_id %}">{% csrf_token %}<button class="btn sm ghost">{% t 'Send temporary password again' %}</button></form>{% endif %}
+    <a class="btn sm" href="{% url 'shopapp:owner_staff_edit' r.user.public_id %}">{% t 'Change' %}</a></span></div>
+  {% empty %}<div class="empty">{% if q %}{% t 'Nobody matches.' %}{% else %}{% t 'No staff yet. Add the people who sell, take stock or keep the money.' %}{% endif %}</div>{% endfor %}</div>
+  {% include "partials/pages.html" %}
+</section>
+{% endblock %}

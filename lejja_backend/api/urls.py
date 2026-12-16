@@ -1,12 +1,14 @@
 from django.urls import path
 
 from . import views_auth as auth
+from . import views_owner as owner
 from . import views_shop as shop
 
 app_name = "api"
 
 urlpatterns = [
     path("config/", auth.config, name="config"),
+    path("auth/signin/", auth.signin, name="signin"),
     path("auth/code/", auth.code_start, name="code_start"),
     path("auth/verify/", auth.code_verify, name="code_verify"),
     path("auth/refresh/", auth.refresh, name="refresh"),
@@ -16,6 +18,11 @@ urlpatterns = [
     path("shops/", auth.shop_open, name="shop_open"),
     path("voice-words/", auth.voice_words, name="voice_words"),
     path("account/delete/", auth.account_delete, name="account_delete"),
+    path("owner/overview/", owner.overview_view, name="owner_overview"),
+    path("owner/report/", owner.report_ticket, name="owner_report"),
+    path("owner/staff/", owner.staff, name="owner_staff"),
+    path("owner/staff/<uuid:public_id>/remove/", owner.staff_remove, name="owner_staff_remove"),
+    path("owner/staff/<uuid:public_id>/invite/", owner.staff_invite, name="owner_staff_invite"),
     path("starter/", shop.starter, name="starter"),
     path("sync/pull/", shop.pull, name="pull"),
     path("sync/push/", shop.push, name="push"),

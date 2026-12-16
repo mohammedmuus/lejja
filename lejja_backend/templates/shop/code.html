@@ -1,20 +1,26 @@
 {% extends "base.html" %}
-{% block title %}{% t 'Enter the code' %} | Lejja{% endblock %}
+{% block title %}{% if temp %}{% t 'Choose your password' %}{% elif purpose == 'reset' %}{% t 'Set your password' %}{% else %}{% t 'Enter the code' %}{% endif %} | Lejja{% endblock %}
 {% block body %}
 <div class="auth" style="grid-template-columns:1fr">
   <section class="form"><div class="box rise">
     <div class="spread" style="margin-bottom:22px"><a href="{% url 'website:home' %}" class="row" style="gap:8px">{% logo 34 %}<b>Lejja</b></a>{% include "partials/toggles.html" %}</div>
     <div class="card glass">
-      <h2>{% t 'Enter the code' %}</h2>
-      <p class="muted" style="margin:4px 0 16px">{% if channel == 'sms' %}{% t 'We sent a 6 digit code by SMS to' %}{% else %}{% t 'We sent a 6 digit code by email to' %}{% endif %} <b>{{ shown }}</b>. {% t 'It works for' %} {{ minutes }} {% t 'minutes' %}.</p>
+      <h2>{% if temp %}{% t 'Choose your password' %}{% elif purpose == 'reset' %}{% t 'Set your password' %}{% else %}{% t 'Enter the code' %}{% endif %}</h2>
+      {% if temp %}<p class="muted" style="margin:4px 0 16px">{% t 'You signed in with a temporary password. Choose your own password to keep using Lejja.' %}</p>
+      {% elif invite %}<p class="muted" style="margin:4px 0 16px">{% t 'Type the temporary password from your invitation, sent to' %} <b>{{ shown }}</b>, {% t 'and choose your password.' %}</p>{% else %}
+      <p class="muted" style="margin:4px 0 16px">{% if channel == 'sms' %}{% t 'We sent a 6 digit code by SMS to' %}{% else %}{% t 'We sent a 6 digit code by email to' %}{% endif %} <b>{{ shown }}</b>. {% t 'It works for' %} {{ minutes }} {% t 'minutes' %}.</p>{% endif %}
       <form method="post">{% csrf_token %}
-        <label class="field"><span class="sr">{% t 'Code' %}</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus></label>
-        <button class="btn main" style="width:100%">{% t 'Continue' %}</button>
+        {% if temp %}{% elif invite %}<label class="field"><span>{% t 'Temporary password' %}</span><input name="code" autocapitalize="characters" autocomplete="off" maxlength="12" required autofocus></label>
+        {% else %}<label class="field"><span class="sr">{% t 'Code' %}</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus></label>{% endif %}
+        {% if purpose == 'reset' %}<label class="field"><span>{% t 'New password' %}</span><input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"{% if temp %} autofocus{% endif %}></label>
+        <label class="field"><span>{% t 'Password again' %}</span><input type="password" name="password2" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+        <p class="muted small" style="margin:-4px 0 12px">{% t 'At least 8 characters, with letters as well as numbers.' %}</p>{% endif %}
+        <button class="btn main" style="width:100%">{% if purpose == 'reset' %}{% t 'Save password and sign in' %}{% else %}{% t 'Continue' %}{% endif %}</button>
       </form>
-      <form method="post" class="spread" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="action" value="resend">
-        <a href="{% url 'shopapp:signin' %}" class="muted small">{% t 'Use another number' %}</a>
+      {% if not temp %}<form method="post" class="spread" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="action" value="resend">
+        <a href="{% if purpose == 'reset' %}{% url 'shopapp:password' %}{% else %}{% url 'shopapp:signin' %}?tab=signup{% endif %}" class="muted small">{% t 'Use another number' %}</a>
         <button class="btn sm" data-countdown="{{ wait }}">{% t 'Send a new code' %}</button>
-      </form>
+      </form>{% endif %}
     </div>
   </div></section>
 </div>

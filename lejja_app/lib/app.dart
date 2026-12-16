@@ -8,6 +8,8 @@ import 'core/shield.dart';
 import 'core/theme.dart';
 import 'features/auth/gate_screens.dart';
 import 'features/auth/signin_screen.dart';
+import 'features/owner/choose_shop_screen.dart';
+import 'features/owner/owner_home.dart';
 import 'features/shell/shell.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -79,6 +81,8 @@ class _GateState extends State<_Gate> {
       Stage.update => const UpdateScreen(),
       Stage.signedOut => const SecureView(child: SignInScreen()),
       Stage.locked => const SecureView(child: LockScreen()),
+      Stage.owner => const OwnerHome(),
+      Stage.choose => const ChooseShopScreen(),
       Stage.signedIn => const Shell(),
     };
     return AnimatedSwitcher(

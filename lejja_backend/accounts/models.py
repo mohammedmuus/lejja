@@ -53,8 +53,9 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     """
     Shop owners, shop staff and the platform team share one table. Shop
-    people sign in with a phone number or an email and a one-time code, so
-    their password stays unusable. Platform admins carry is_staff.
+    people sign in with a phone number or an email and a password; a code
+    sent to that phone or email sets or resets the password. Platform admins
+    carry is_staff.
     """
 
     username = None
@@ -113,7 +114,27 @@ class User(AbstractUser):
         return self.is_active and self.is_staff and (self.is_superuser or self.admin_role == "super")
 
 
-CODE_PURPOSES = [("signin", "Sign in"), ("signup", "Sign up"), ("staff_login", "Admin sign in")]
+CODE_PURPOSES = [("signin", "Sign in"), ("signup", "Sign up"), ("reset", "Set or reset password"), ("invite", "Staff invitation"),
+                 ("staff_login", "Admin sign in")]
+# An invitation waits for the staff member longer than a code they asked for themselves.
+INVITE_HOURS = 48
+TEMP_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+TEMP_LENGTH = 8
+
+
+def temp_code():
+    return "".join(secrets.choice(TEMP_ALPHABET) for _ in range(TEMP_LENGTH))
+
+
+def clean_code(code):
+    """A code or temporary password as typed: spaces and dashes dropped, letters in capitals."""
+    return "".join(ch for ch in str(code or "") if ch.isalnum()).upper()[:12]
+
+
+def looks_like_code(code):
+    """Six digits, or a temporary password of eight letters and numbers."""
+    code = clean_code(code)
+    return (len(code) == 6 and code.isdigit()) or (len(code) == TEMP_LENGTH and all(ch in TEMP_ALPHABET for ch in code))
 CHANNELS = [("sms", "SMS"), ("email", "Email")]
 
 
@@ -140,13 +161,19 @@ class LoginCode(models.Model):
     @classmethod
     def issue(cls, target, channel, purpose, user=None, payload=None):
         cls.objects.filter(target=target, purpose=purpose, used_at__isnull=True).update(used_at=timezone.now())
-        code = f"{secrets.randbelow(1000000):06d}"
+        if purpose == "invite":
+            # A temporary password: eight letters and numbers that cannot be mistaken for each other.
+            code = temp_code()
+        else:
+            code = f"{secrets.randbelow(1000000):06d}"
         obj = cls.objects.create(target=target, channel=channel, purpose=purpose, user=user, payload=payload or {}, code_hash=make_password(code))
         return obj, code
 
     def lifetime(self):
         from siteconfig.models import PlatformSettings
 
+        if self.purpose == "invite":
+            return timedelta(hours=INVITE_HOURS)
         minutes = 10 if self.purpose == "staff_login" else PlatformSettings.load().code_minutes
         return timedelta(minutes=minutes)
 
@@ -156,13 +183,16 @@ class LoginCode(models.Model):
         tries = PlatformSettings.load().code_tries
         return self.used_at is None and self.attempts < tries and timezone.now() - self.created_at < self.lifetime()
 
-    def verify(self, code):
+    def verify(self, code, use=True):
+        """True when the code is right. use=False checks a temporary password without spending it."""
         if not self.is_valid():
             return False
         self.attempts += 1
-        ok = check_password(str(code).strip(), self.code_hash)
-        if ok:
+        ok = check_password(clean_code(code), self.code_hash)
+        if ok and use:
             self.used_at = timezone.now()
+        elif ok:
+            self.attempts -= 1
         self.save(update_fields=["attempts", "used_at"])
         return ok
 

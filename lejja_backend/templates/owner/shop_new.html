@@ -1,0 +1,14 @@
+{% extends "owner/base.html" %}
+{% block page_title %}{% t 'Add a shop' %}{% endblock %}
+{% block content %}
+<div class="top rise"><a class="btn icon" href="{% url 'shopapp:owner' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Add a shop' %}</h1><p>{% t 'Your plan covers every shop you open.' %}</p></div></div>
+<form method="post" class="card glass rise d1" style="max-width:560px">{% csrf_token %}
+  <label class="field"><span>{% t 'Shop name' %}</span><input name="name" required maxlength="120" autofocus></label>
+  <label class="field"><span>{% t 'Area' %}</span><input name="area" maxlength="120" placeholder="Kariakoo, Dar es Salaam"></label>
+  <div class="field"><span>{% t 'You sell' %}</span><div class="seg">
+    <label><input type="radio" name="sells" value="retail"><span>{% t 'Retail' %}</span></label>
+    <label><input type="radio" name="sells" value="wholesale"><span>{% t 'Wholesale' %}</span></label>
+    <label><input type="radio" name="sells" value="both" checked><span>{% t 'Both' %}</span></label></div></div>
+  <div class="row end"><a class="btn ghost" href="{% url 'shopapp:owner' %}">{% t 'Cancel' %}</a><button class="btn main">{% icon 'check' %}{% t 'Add the shop' %}</button></div>
+</form>
+{% endblock %}

@@ -11,7 +11,7 @@ CARDS = {
     "site": ("img/share/lejja-site.jpg", "Lejja", "Review and organise your business with certainty."),
     "shop": ("img/share/lejja-shop.jpg", "Lejja: sign in to your shop", "Record sales, stock and expenses on a phone or a computer."),
     "office": ("img/share/lejja-office.jpg", "Lejja management", "For the Lejja team only."),
-    "app": ("img/share/lejja-app.jpg", "The Lejja app for Android and iPhone", "Keeps working when the internet is off."),
+    "app": ("img/share/lejja-app.jpg", "Download the Lejja app", "For Android and iPhone. Keeps working when the internet is off."),
 }
 
 # Chat and social apps that fetch a page only to draw its preview.

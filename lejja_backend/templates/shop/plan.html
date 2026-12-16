@@ -1,13 +1,13 @@
-{% extends "shop/base.html" %}
+{% extends layout %}
 {% block page_title %}{% t 'Plan and payments' %}{% endblock %}
 {% block content %}
-<div class="top rise"><a class="btn icon" href="{% url 'shopapp:settings' %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Plan and payments' %}</h1><p>{% t 'One price, everything included.' %}</p></div></div>
+<div class="top rise"><a class="btn icon" href="{% if layout == 'owner/base.html' %}{% url 'shopapp:owner' %}{% else %}{% url 'shopapp:settings' %}{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Plan and payments' %}</h1><p>{% t 'One price, everything included.' %}</p></div></div>
 <div class="cols">
 <section class="card glass rise d1">
   <div class="spread"><h2>{% t 'Lejja plan' %}</h2><span class="chip {% if shop_plan.status == 'paid' %}green{% elif shop_plan.status == 'trial' %}amber{% else %}red{% endif %}">{{ shop_plan.status_label|trw:request }}</span></div>
   <p style="margin:10px 0"><span style="font-size:34px;font-weight:800;color:var(--strong)">TSh {{ price|tsh }}</span> <span class="muted">{% t 'a month' %}</span></p>
   <p class="muted">{% if shop_plan.days_left >= 0 %}{% t 'Runs until' %} <b>{% day shop_plan.ends_on '%d %B %Y' %}</b>, {{ shop_plan.days_left }} {% t 'days left' %}.{% else %}{% t 'Ended on' %} <b>{% day shop_plan.ends_on '%d %B %Y' %}</b>.{% endif %}</p>
-  <ul class="ticks"><li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Works without internet and backs up when online' %}</li></ul>
+  <ul class="ticks"><li>{% t 'One plan covers all your shops' %}</li><li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Works without internet and backs up when online' %}</li></ul>
 </section>
 {% if member.is_owner %}<form method="post" class="card glass rise d2">{% csrf_token %}
   <h2>{% t 'Pay with mobile money' %}</h2><p class="muted small" style="margin:2px 0 12px">{% t 'You get a prompt on your phone. Enter your PIN and the plan moves on by itself.' %}</p>

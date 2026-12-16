@@ -10,8 +10,9 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'daftari_scene.dart';
+import 'set_password_screen.dart';
 
-/// Sign in, or open a new shop. Both use a 6 digit code by SMS or email; there is no password.
+/// Open your shop (the first tab for people new to this phone) or sign in with a phone number or email and a password.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -19,25 +20,47 @@ class SignInScreen extends StatefulWidget {
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
+class _ShopRow {
+  final name = TextEditingController();
+  final area = TextEditingController();
+  String sells = 'both';
+
+  void dispose() {
+    name.dispose();
+    area.dispose();
+  }
+}
+
 class _SignInScreenState extends State<SignInScreen> {
-  String _tab = 'signin';
-  String _sells = 'both';
+  late String _tab;
   bool _codeStep = false;
   bool _busy = false;
+  bool _missing = false;
   String? _error;
   int _wait = 0;
   Timer? _timer;
   final _target = TextEditingController();
+  final _password = TextEditingController();
+  final _again = TextEditingController();
   final _name = TextEditingController();
-  final _shop = TextEditingController();
-  final _area = TextEditingController();
   final _code = TextEditingController();
+  final List<_ShopRow> _shops = [_ShopRow()];
+
+  @override
+  void initState() {
+    super.initState();
+    final session = SessionScope.read(context);
+    _tab = session.known || !session.signupOpen ? 'signin' : 'signup';
+  }
 
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in [_target, _name, _shop, _area, _code]) {
+    for (final c in [_target, _password, _again, _name, _code]) {
       c.dispose();
+    }
+    for (final r in _shops) {
+      r.dispose();
     }
     super.dispose();
   }
@@ -52,8 +75,49 @@ class _SignInScreenState extends State<SignInScreen> {
     });
   }
 
+  void _setPassword({bool send = false, String temp = ''}) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SetPasswordScreen(target: _target.text.trim(), sendNow: send, temp: temp)));
+  }
+
+  Future<void> _signIn() async {
+    final session = SessionScope.read(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _missing = false;
+    });
+    try {
+      final data = await session.api.post('/auth/signin/', auth: false, body: {
+        'target': _target.text.trim(),
+        'password': _password.text,
+        ...await session.deviceFields(),
+      });
+      await session.accept(data);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.reason == 'temp') {
+        // The temporary password from the invitation is right: now they choose their own.
+        _setPassword(temp: _password.text.trim());
+        _password.clear();
+      } else if (e.reason == 'unset') {
+        _setPassword(send: true);
+      } else {
+        setState(() {
+          _error = e.message;
+          _missing = e.reason == 'missing';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _send() async {
     final session = SessionScope.read(context);
+    if (_password.text != _again.text) {
+      setState(() => _error = t('The two passwords are not the same.'));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -61,8 +125,14 @@ class _SignInScreenState extends State<SignInScreen> {
     try {
       final res = await session.api.post('/auth/code/', auth: false, body: {
         'target': _target.text.trim(),
-        'purpose': _tab,
-        if (_tab == 'signup') ...{'name': _name.text.trim(), 'shop_name': _shop.text.trim(), 'area': _area.text.trim(), 'sells': _sells},
+        'purpose': 'signup',
+        'name': _name.text.trim(),
+        'password': _password.text,
+        'password2': _again.text,
+        'shops': [
+          for (final r in _shops)
+            if (r.name.text.trim().isNotEmpty) {'name': r.name.text.trim(), 'area': r.area.text.trim(), 'sells': r.sells},
+        ],
       });
       _code.clear();
       setState(() => _codeStep = true);
@@ -84,7 +154,7 @@ class _SignInScreenState extends State<SignInScreen> {
     try {
       final data = await session.api.post('/auth/verify/', auth: false, body: {
         'target': _target.text.trim(),
-        'purpose': _tab,
+        'purpose': 'signup',
         'code': _code.text.trim(),
         ...await session.deviceFields(),
       });
@@ -134,11 +204,12 @@ class _SignInScreenState extends State<SignInScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Seg<String>(
-                        items: {'signin': t('Sign in'), if (session.signupOpen) 'signup': t('Open your shop')},
+                        items: {if (session.signupOpen) 'signup': t('Open your shop'), 'signin': t('Sign in')},
                         value: _tab,
                         onChanged: (v) => setState(() {
                           _tab = v;
                           _error = null;
+                          _missing = false;
                         }),
                       ),
                     ),
@@ -162,27 +233,86 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Widget _detailsForm(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    if (_tab == 'signin') {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('Welcome back'), style: text.titleLarge),
+        const SizedBox(height: 4),
+        Text(t('Sign in with the phone number or email you use with Lejja and your password.'), style: text.bodySmall),
+        const SizedBox(height: 14),
+        Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678'),
+        Field(label: t('Password'), controller: _password, password: true, error: _missing ? null : _error),
+        if (_missing) ...[
+          Text(_error ?? '', style: text.bodySmall?.copyWith(color: Pal.of(context).redText)),
+          const SizedBox(height: 8),
+          SoftButton(
+            label: t('Open your shop'),
+            icon: Icons.storefront_outlined,
+            onTap: () => setState(() {
+              _tab = 'signup';
+              _missing = false;
+              _error = null;
+            }),
+          ),
+          const SizedBox(height: 10),
+        ],
+        MainButton(label: t('Sign in'), icon: Icons.login_rounded, busy: _busy, onTap: _signIn),
+        const SizedBox(height: 6),
+        TextButton(onPressed: () => _setPassword(), child: Text(t('First time here or forgot your password?'))),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(_tab == 'signin' ? t('Welcome back') : t('Open your shop'), style: text.titleLarge),
+      Text(t('Open your shop'), style: text.titleLarge),
       const SizedBox(height: 4),
-      Text(_tab == 'signin' ? t('Type the phone number or email you use with Lejja. We send you a 6 digit code.') : t('Start with a trial. No card is needed.'),
-          style: text.bodySmall),
+      Text('${t('Start with a trial. No card is needed.')} ${t('One plan covers all your shops.')}', style: text.bodySmall),
       const SizedBox(height: 14),
-      if (_tab == 'signup') ...[
-        Field(label: t('Your name'), controller: _name),
-        Field(label: t('Shop name'), controller: _shop),
-        Field(label: t('Area'), controller: _area, hint: 'Kariakoo, Dar es Salaam'),
+      Field(label: t('Your name'), controller: _name),
+      for (var i = 0; i < _shops.length; i++) _shopRow(context, i),
+      if (_shops.length < 10)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SoftButton(label: t('Add another shop'), icon: Icons.add_rounded, onTap: () => setState(() => _shops.add(_ShopRow()))),
+        ),
+      const SizedBox(height: 12),
+      Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678'),
+      Field(label: t('Password'), controller: _password, password: true, newPassword: true),
+      Field(label: t('Password again'), controller: _again, password: true, newPassword: true, error: _error),
+      Text(t('At least 8 characters, with letters as well as numbers.'), style: text.bodySmall),
+      const SizedBox(height: 12),
+      MainButton(label: t('Send me a code'), icon: Icons.sms_outlined, busy: _busy, onTap: _send),
+    ]);
+  }
+
+  Widget _shopRow(BuildContext context, int i) {
+    final text = Theme.of(context).textTheme;
+    final row = _shops[i];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      decoration: BoxDecoration(border: Border.all(color: Pal.of(context).line), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('${t('Shop')} ${i + 1}', style: text.labelMedium)),
+          if (i > 0)
+            TextButton(
+              onPressed: () => setState(() => _shops.removeAt(i).dispose()),
+              child: Text(t('Remove')),
+            ),
+        ]),
+        Field(label: t('Shop name'), controller: row.name),
+        Field(label: t('Area'), controller: row.area, hint: i == 0 ? 'Kariakoo, Dar es Salaam' : null),
         Text(t('You sell'), style: text.labelMedium),
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Seg<String>(items: {'retail': t('Retail'), 'wholesale': t('Wholesale'), 'both': t('Both')}, value: _sells, onChanged: (v) => setState(() => _sells = v)),
+          child: Seg<String>(
+            items: {'retail': t('Retail'), 'wholesale': t('Wholesale'), 'both': t('Both')},
+            value: row.sells,
+            onChanged: (v) => setState(() => row.sells = v),
+          ),
         ),
-        const SizedBox(height: 12),
-      ],
-      Field(label: t('Phone number or email'), controller: _target, contact: true, hint: '0712 345 678', error: _error),
-      MainButton(label: t('Send me a code'), icon: Icons.sms_outlined, busy: _busy, onTap: _send),
-    ]);
+        const SizedBox(height: 10),
+      ]),
+    );
   }
 
   Widget _codeForm(BuildContext context, Pal p) {
@@ -209,7 +339,7 @@ class _SignInScreenState extends State<SignInScreen> {
       MainButton(label: t('Continue'), busy: _busy, onTap: _verify),
       const SizedBox(height: 8),
       Row(children: [
-        TextButton(onPressed: () => setState(() => _codeStep = false), child: Text(t('Use another number'))),
+        TextButton(onPressed: () => setState(() => _codeStep = false), child: Text(t('Back'))),
         const Spacer(),
         TextButton(onPressed: _wait > 0 || _busy ? null : _send, child: Text(_wait > 0 ? '${t('Send a new code')} ($_wait)' : t('Send a new code'))),
       ]),

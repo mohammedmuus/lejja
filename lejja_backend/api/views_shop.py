@@ -59,8 +59,19 @@ def pull(request):
     payments = Payment.objects.filter(shop=shop).filter(Q(created_at__gt=records_from) | Q(voided_at__gt=records_from))
     deliveries = Delivery.objects.filter(shop=shop, created_at__gt=records_from).prefetch_related("lines")
     quotes = Quotation.objects.filter(shop=shop, changed_at__gt=records_from).prefetch_related("lines").select_related("by")
-    if not member.may("credit") and not member.is_owner:
+    # A staff member only receives the records of the menus they may open.
+    if not member.may("customers"):
         payments = payments.none()
+    if not (member.may("customers") or member.may("credit")):
+        customers = customers.none()
+    if not member.may("expenses"):
+        expenses = expenses.none()
+    if not member.may("stock"):
+        deliveries = deliveries.none()
+    if not member.may("invoices"):
+        quotes = quotes.none()
+    if not any(member.may(r) for r in ("sell", "close", "profit", "invoices")):
+        sales = sales.none()
     info = dict((c.pk, i) for c, i in credit.balances(shop))
     price = PlatformSettings.load().monthly_price
     shop.last_sync_at = now
@@ -70,8 +81,8 @@ def pull(request):
         "shop": serial.shop(shop, member), "plan": serial.plan(billing.plan_of(shop), price),
         "products": [serial.product(p) for p in products],
         "customers": [serial.customer(c, info.get(c.pk, {"owed": c.opening_balance, "days": 0, "overdue": False, "over_limit": False})) for c in customers],
-        "categories": [serial.category(c) for c in Category.objects.filter(shop=shop)],
-        "saved_expenses": [serial.saved(s) for s in SavedExpense.objects.filter(shop=shop)],
+        "categories": [serial.category(c) for c in Category.objects.filter(shop=shop)] if member.may("expenses") else [],
+        "saved_expenses": [serial.saved(s) for s in SavedExpense.objects.filter(shop=shop)] if member.may("expenses") else [],
         "members": [serial.member(m) for m in Member.objects.filter(shop=shop).select_related("user")] if member.is_owner else [],
         "sales": [serial.sale(s) for s in sales[:2000]],
         "expenses": [serial.expense(e) for e in expenses[:1000]],
@@ -188,8 +199,6 @@ def report_estimates(request):
 
     from reports import estimates
 
-    if not request.member.may("profit"):
-        return fail("You may not see profit and reports. Ask the owner.", 403, request=request)
     if not EstimateSettings.load().enabled:
         return fail("Estimates are not available right now.", 404, request=request)
     if over_limit(f"estimates:{request.user.pk}", 20, 600):
@@ -206,6 +215,8 @@ def download_ticket(request):
     if kind in ("quote", "receipt"):
         from sales.models import Quotation, Sale
 
+        if not (request.member.may("invoices") if kind == "quote" else (request.member.may("sell") or request.member.may("invoices"))):
+            return fail("You do not have this menu in this shop. Ask the owner.", 403, request=request)
         model = Quotation if kind == "quote" else Sale
         item = model.objects.filter(shop=request.shop, pk=request.data.get("id")).first() if _is_uuid(request.data.get("id")) else None
         if item is None:
@@ -214,9 +225,9 @@ def download_ticket(request):
         from django.urls import reverse
 
         return ok({"url": request.build_absolute_uri(reverse("api:download", args=[ticket.pk]))})
-    if not request.member.may("profit"):
-        return fail("You may not see profit and reports. Ask the owner.", 403, request=request)
     kind = text(request, "kind", 10)
+    if not request.member.may("estimates" if kind == "estimates" else "profit"):
+        return fail("You do not have this menu in this shop. Ask the owner.", 403, request=request)
     fmt = text(request, "format", 5)
     if kind not in ("summary", "retail", "wholesale", "combined", "estimates") or fmt not in ("pdf", "xlsx"):
         return fail("Choose a report and a file type.", request=request)
@@ -240,6 +251,17 @@ def download(request, pk):
         raise Http404()
     DownloadTicket.objects.filter(pk=ticket.pk).update(used_at=timezone.now())
     p = ticket.params
+    if p.get("kind") == "owner":
+        from shops import overview
+        from shops.team import owned
+
+        shops = list(owned(ticket.user).filter(state="active"))
+        if not shops:
+            raise Http404()
+        data = pdf.owner_report(ticket.user, overview.build(shops, p.get("span", "month")), p.get("lang", "sw"))
+        response = HttpResponse(data, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="Lejja all shops {timezone.localdate():%Y-%m-%d}.pdf"'
+        return response
     if p.get("kind") in ("quote", "receipt"):
         from sales import pdf as rolls
         from sales.models import Quotation, Sale
@@ -367,6 +389,10 @@ def staff_save(request):
         if user is None:
             user = User.objects.create_user(name=name, lang=shop.lang, **{field: target})
         member, created = Member.objects.get_or_create(shop=shop, user=user, defaults={"role": role, "rights": rights})
+        if not user.has_usable_password():
+            from shops.team import invite
+
+            invite(request.user, user, [shop], lang(request))
         if not created:
             member.role, member.rights, member.active, member.removed_at = role, rights, True, None
             member.save()

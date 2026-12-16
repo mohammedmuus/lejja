@@ -10,7 +10,6 @@ from datetime import timedelta
 from decimal import Decimal
 from statistics import mean, pstdev
 
-from django.db.models import Sum
 from django.utils import timezone
 
 from expenses.models import Expense

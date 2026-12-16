@@ -444,7 +444,8 @@ String initials(String name) {
 /// A labelled text box.
 class Field extends StatelessWidget {
   const Field({super.key, required this.label, required this.controller, this.hint, this.number = false, this.decimal = false,
-      this.error, this.maxLines = 1, this.phone = false, this.contact = false, this.autofocus = false, this.onChanged, this.readOnly = false});
+      this.error, this.maxLines = 1, this.phone = false, this.contact = false, this.autofocus = false, this.onChanged, this.readOnly = false,
+      this.password = false, this.newPassword = false});
 
   final String label;
   final TextEditingController controller;
@@ -461,8 +462,22 @@ class Field extends StatelessWidget {
   final bool readOnly;
   final ValueChanged<String>? onChanged;
 
+  /// A hidden password; newPassword tells the phone's password manager to suggest a new one.
+  final bool password;
+  final bool newPassword;
+
   @override
   Widget build(BuildContext context) {
+    if (password) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 6),
+          _PasswordInput(controller: controller, error: error, fresh: newPassword, autofocus: autofocus),
+        ]),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -488,6 +503,43 @@ class Field extends StatelessWidget {
           decoration: InputDecoration(hintText: hint, errorText: error),
         ),
       ]),
+    );
+  }
+}
+
+class _PasswordInput extends StatefulWidget {
+  const _PasswordInput({required this.controller, this.error, this.fresh = false, this.autofocus = false});
+
+  final TextEditingController controller;
+  final String? error;
+  final bool fresh;
+  final bool autofocus;
+
+  @override
+  State<_PasswordInput> createState() => _PasswordInputState();
+}
+
+class _PasswordInputState extends State<_PasswordInput> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      autofocus: widget.autofocus,
+      obscureText: !_shown,
+      autocorrect: false,
+      enableSuggestions: false,
+      keyboardType: TextInputType.visiblePassword,
+      autofillHints: [widget.fresh ? AutofillHints.newPassword : AutofillHints.password],
+      decoration: InputDecoration(
+        errorText: widget.error,
+        suffixIcon: IconButton(
+          icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 19),
+          tooltip: _shown ? t('Hide') : t('Show'),
+          onPressed: () => setState(() => _shown = !_shown),
+        ),
+      ),
     );
   }
 }

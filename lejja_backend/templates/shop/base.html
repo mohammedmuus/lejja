@@ -12,6 +12,7 @@
     {% for item in group.items %}<a href="{{ item.url }}" class="{% if item.on %}on{% endif %}" title="{{ item.label }}" style="--i:{{ item.n }}">{% icon item.icon %}<span class="txt">{{ item.label }}</span></a>{% endfor %}{% endfor %}
   </nav>
   <div class="foot">
+    {% if many_shops %}<a class="btn sm" href="{% if member.is_owner or request.user.owned_shops.exists %}{% url 'shopapp:owner' %}{% else %}{% url 'shopapp:choose' %}{% endif %}" title="{% t 'All shops' %}">{% icon 'shop' 16 %}<span class="txt">{% if member.is_owner %}{% t 'All shops' %}{% else %}{% t 'Change shop' %}{% endif %}</span></a>{% endif %}
     {% if shop_plan.status == 'trial' or shop_plan.status == 'overdue' or shop_plan.read_only %}<a class="note {% if shop_plan.read_only %}red{% else %}amber{% endif %} txt" href="{% url 'shopapp:plan' %}">{% if shop_plan.read_only %}{% t 'Plan ended. Read only.' %}{% elif shop_plan.status == 'trial' %}{% t 'Trial' %}: {{ shop_plan.days_left }} {% t 'days left' %}{% else %}{% t 'Plan ended. Pay to continue.' %}{% endif %}</a>{% endif %}
     <div class="toggles">{% include "partials/toggles.html" %}</div>
     <div class="who"><span class="avatar">{{ request.user.initials }}</span><div><b class="small">{{ request.user.name }}</b><small>{{ member.get_role_display|trw:request }}</small></div></div>

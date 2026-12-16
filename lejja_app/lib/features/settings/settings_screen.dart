@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../core/widgets.dart';
+import '../owner/owner_staff_screen.dart';
 import '../shell/unlock_offer.dart';
 import 'help_screen.dart';
 import 'plan_screen.dart';
@@ -59,71 +60,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on ApiError catch (e) {
       if (mounted) say(context, e.message, error: true);
     }
-  }
-
-  Future<void> _staff([Map<String, dynamic>? m]) async {
-    final books = SessionScope.read(context).books!;
-    final name = TextEditingController(text: '${m?['name'] ?? ''}');
-    final contact = TextEditingController(text: m == null ? '' : '${m['phone'] ?? ''}'.isNotEmpty ? phoneShown('${m['phone']}') : '${m['email'] ?? ''}');
-    var role = '${m?['role'] ?? 'cashier'}';
-    if (role == 'owner') return;
-    final rights = <String>{...((m?['rights'] as List?) ?? const []).map((e) => '$e')};
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheet) => StatefulBuilder(
-        builder: (sheet, set) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(sheet).bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(t('Staff member'), style: Theme.of(sheet).textTheme.titleLarge),
-              Text(t('They sign in with their phone number or email and a code. Voiding is for the owner only.'), style: Theme.of(sheet).textTheme.bodySmall),
-              const SizedBox(height: 12),
-              Field(label: t('Name'), controller: name, readOnly: m != null),
-              Field(label: t('Phone number or email'), controller: contact, contact: true, readOnly: m != null),
-              Seg<String>(items: {'cashier': t('Cashier'), 'clerk': t('Wholesale clerk'), 'helper': t('Helper')}, value: role, onChanged: (v) => set(() => role = v)),
-              const SizedBox(height: 10),
-              for (final r in const {'credit': 'Sell on credit', 'profit': 'See profit and reports', 'adjust': 'Adjust stock', 'prices': 'Change prices'}.entries)
-                Toggle(title: t(r.value), value: rights.contains(r.key), onChanged: (v) => set(() => v ? rights.add(r.key) : rights.remove(r.key))),
-              const SizedBox(height: 12),
-              MainButton(
-                label: t('Save'),
-                onTap: () async {
-                  try {
-                    await books.api.post('/shop/staff/', body: {
-                      if (m != null) 'id': m['id'],
-                      'name': name.text.trim(),
-                      'contact': contact.text.trim(),
-                      'role': role,
-                      'rights': rights.toList(),
-                    });
-                    await books.sync();
-                    if (sheet.mounted) Navigator.pop(sheet);
-                  } on ApiError catch (e) {
-                    if (sheet.mounted) say(sheet, e.message, error: true);
-                  }
-                },
-              ),
-              if (m != null)
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await books.api.post('/shop/staff/', body: {'id': m['id'], 'role': role, 'active': false});
-                      await books.sync();
-                      if (sheet.mounted) Navigator.pop(sheet);
-                    } on ApiError catch (e) {
-                      if (sheet.mounted) say(sheet, e.message, error: true);
-                    }
-                  },
-                  child: Text(t('Remove')),
-                ),
-            ]),
-          ),
-        ),
-      ),
-    );
-    name.dispose();
-    contact.dispose();
   }
 
   @override
@@ -212,28 +148,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (owner)
           Section(
             title: t('Staff'),
-            action: SoftButton(label: t('Add'), icon: Icons.add_rounded, onTap: () => _staff()),
-            child: Column(children: [
-              for (final m in books.members)
-                Line(
-                  lead: Avatar(initials('${m['name']}')),
-                  title: '${m['name']}',
-                  subtitle: '${t(const {'owner': 'Owner', 'cashier': 'Cashier', 'clerk': 'Wholesale clerk', 'helper': 'Helper'}['${m['role']}'] ?? '')}'
-                      '${m['active'] == false ? ', ${t('removed')}' : ''}',
-                  onTap: m['role'] == 'owner' ? null : () => _staff(m),
-                ),
-            ]),
-          ),
-        if (session.shops.length > 1)
-          Section(
-            title: t('Your shops'),
-            child: Column(children: [
-              for (final s in session.shops)
-                Line(
-                  title: '${s['name']}',
-                  trailing: s['id'] == books.shop['id'] ? Chip2(t('Open'), tone: Tone.dark) : SoftButton(label: t('Open'), onTap: () => session.switchShop('${s['id']}')),
-                ),
-            ]),
+            child: Line(
+              lead: const Avatar('', icon: Icons.people_outline_rounded),
+              title: t('Manage staff'),
+              subtitle: t('Add people, choose their shops and the menus they can open.'),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffScreen())),
+            ),
           ),
         Section(
           title: t('Your account'),

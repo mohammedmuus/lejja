@@ -18,7 +18,6 @@ from billing import services as billing
 from billing.models import METHODS as PAY_METHODS, PlanPayment, Subscription
 from emails.utils import send_branded
 from lejja.i18n import tr
-from outbox import sms
 from outbox.models import KINDS as MESSAGE_KINDS, MessageLog
 from outbox.send import text as send_text
 from shops.models import Member, Shop
@@ -35,8 +34,9 @@ def _t(request, value):
 
 
 def _plans():
-    """Every shop's plan, with its status worked out once."""
-    return list(Subscription.objects.select_related("shop", "shop__owner"))
+    """Every owner's plan, with its status worked out once and their open shops counted."""
+    return list(Subscription.objects.select_related("owner").annotate(
+        shop_count=Count("owner__owned_shops", filter=~Q(owner__owned_shops__state="closing"))))
 
 
 @area("dashboard")
@@ -62,7 +62,7 @@ def overview(request):
     sms_keys = SmsKeys.load()
     last_backup = Backup.objects.filter(state="ready").first()
     return render(request, "manage/overview.html", {
-        "shops": len(plans), "status": status, "mrr": status["paid"] * price, "paid_month": paid_month, "new_shops": new_shops, "behind": behind,
+        "shops": Shop.objects.exclude(state="closing").count(), "status": status, "mrr": status["paid"] * price, "paid_month": paid_month, "new_shops": new_shops, "behind": behind,
         "open_tickets": Ticket.objects.exclude(state="solved").count(), "failed_sms": MessageLog.objects.filter(state="failed", created_at__gte=week_ago).count(),
         "sms": sms_keys, "sms_low": sms_keys.balance < PlatformSettings.load().sms_balance_alert, "last_backup": last_backup, "days": days,
         "contacts": ContactMessage.objects.filter(handled_at__isnull=True).count(), "recent": AuditLog.objects.select_related("shop")[:8],
@@ -72,7 +72,7 @@ def overview(request):
 
 @area("shops")
 def shops(request):
-    plans = {p.shop_id: p for p in Subscription.objects.all()}
+    plans = {p.owner_id: p for p in Subscription.objects.all()}
     qs = Shop.objects.select_related("owner").annotate(people=Count("members", filter=Q(members__active=True)))
     q = request.GET.get("q", "").strip()[:80]
     if q:
@@ -80,7 +80,7 @@ def shops(request):
     show = request.GET.get("show", "")
     rows = list(qs.order_by("-created_at"))
     for s in rows:
-        s.plan = plans.get(s.pk)
+        s.plan = plans.get(s.owner_id)
     if show in ("trial", "paid", "overdue", "readonly"):
         rows = [s for s in rows if s.plan and s.plan.status == show]
     elif show == "paused":
@@ -114,12 +114,12 @@ def shop(request, pk):
             if len(reason) < 3:
                 messages.error(request, _t(request, "Write the reason."))
             else:
-                billing.extend(item, months)
+                billing.extend(item.owner, months)
                 log(request, "changed", f"Plan: {item.name}", f"{months} months added without payment", shop=item, reason=reason)
                 messages.success(request, _t(request, "Plan moved on."))
         return redirect("dashboard:shop", pk=item.pk)
     members = Member.objects.filter(shop=item).select_related("user")
-    payments = PlanPayment.objects.filter(shop=item)[:10]
+    payments = PlanPayment.objects.filter(owner=item.owner)[:10]
     tickets = Ticket.objects.filter(shop=item)[:5]
     sent = MessageLog.objects.filter(shop=item)[:10]
     history = AuditLog.objects.filter(shop=item, platform=True)[:10]
@@ -137,7 +137,8 @@ def subscriptions(request):
         plans = [p for p in plans if p.status in ("trial", "paid") and p.days_left <= 7]
     q = request.GET.get("q", "").strip().lower()[:80]
     if q:
-        plans = [p for p in plans if q in p.shop.name.lower() or q in p.shop.number.lower()]
+        plans = [p for p in plans if q in (p.owner.name or "").lower() or q in (p.owner.phone or "") or q in (p.owner.email or "").lower()
+                 or p.owner.owned_shops.filter(Q(name__icontains=q) | Q(number__icontains=q)).exists()]
     plans.sort(key=lambda p: p.ends_on)
     counts = {"trial": 0, "paid": 0, "overdue": 0, "readonly": 0}
     for p in _plans():
@@ -146,7 +147,7 @@ def subscriptions(request):
         sub = get_object_or_404(Subscription, pk=request.POST.get("plan"))
         sub.reminders = request.POST.get("reminders") == "on"
         sub.save(update_fields=["reminders"])
-        log(request, "changed", f"Plan: {sub.shop.name}", f"Reminders {'on' if sub.reminders else 'off'}", shop=sub.shop)
+        log(request, "changed", f"Plan: {sub.owner}", f"Reminders {'on' if sub.reminders else 'off'}")
         return redirect(request.get_full_path())
     return render(request, "manage/subscriptions.html", {"page": paginate(request, plans), "show": show, "q": q, "counts": counts,
                                                          "price": PlatformSettings.load().monthly_price})
@@ -162,7 +163,7 @@ class ManualPaymentForm(forms.Form):
 
 @area("payments")
 def payments(request):
-    qs = PlanPayment.objects.select_related("shop", "matched_by")
+    qs = PlanPayment.objects.select_related("shop", "owner", "matched_by")
     state = request.GET.get("state", "")
     if state in ("pending", "paid", "failed", "unmatched", "refunded"):
         qs = qs.filter(state=state)
@@ -181,7 +182,7 @@ def payments(request):
             else:
                 import secrets as _secrets
 
-                payment = PlanPayment.objects.create(shop=target, months=data["months"], amount=data["amount"], method=data["method"],
+                payment = PlanPayment.objects.create(owner=target.owner, shop=target, months=data["months"], amount=data["amount"], method=data["method"],
                                                      reference=data["reference"], external_id=f"LJM{_secrets.token_hex(7).upper()}")
                 billing.confirm(payment, by=request.user)
                 log(request, "payment", f"Plan payment {payment.reference}", f"TSh {payment.amount:,} recorded by hand, {data['months']} months", shop=target)

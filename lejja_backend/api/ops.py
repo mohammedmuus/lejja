@@ -31,6 +31,25 @@ class OpError(Exception):
     pass
 
 
+# The menu each kind of record belongs to. A staff member whose menu is off cannot send it,
+# from the app or the computer, however the request is made.
+OP_RIGHTS = {
+    "sale": "sell", "sale_void": "sell", "quote": "invoices", "quote_sell": "invoices", "quote_cancel": "invoices",
+    "expense": "expenses", "expense_void": "expenses", "saved_expense": "expenses", "category": "expenses",
+    "delivery": "stock", "product": "stock", "adjust": "stock", "count": "stock",
+    "customer": ("customers", "credit"), "credit_payment": "customers", "credit_payment_void": "customers", "day_close": "close",
+}
+
+
+def may_send(member, kind):
+    right = OP_RIGHTS.get(kind)
+    if right is None:
+        return True
+    if isinstance(right, tuple):
+        return any(member.may(r) for r in right)
+    return member.may(right)
+
+
 def _uuid(value):
     try:
         return uuid.UUID(str(value))
@@ -93,6 +112,8 @@ def apply(member, op):
         return done.ok, done.error, {"repeat": True}
     try:
         with transaction.atomic():
+            if not may_send(member, kind):
+                raise OpError("You do not have this menu in this shop. Ask the owner.")
             extra = HANDLERS[kind](member, op_id, data) or {}
             SyncOp.objects.create(pk=op_id, shop=shop, kind=kind, ok=True)
         return True, "", extra

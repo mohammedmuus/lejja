@@ -20,7 +20,7 @@ from billing.models import METHODS as PAY_METHODS, PlanPayment
 from cashbook.models import NOTES, DayClose
 from cashbook.services import expected
 from credit import services as credit
-from credit.models import KINDS as CUSTOMER_KINDS, Customer, Payment
+from credit.models import KINDS as CUSTOMER_KINDS, Customer
 from expenses.models import PAID_FROM, Category, Expense, SavedExpense
 from lejja.i18n import tr
 from lejja.ratelimit import over_limit
@@ -28,7 +28,7 @@ from lejja.validators import validate_image
 from reports import excel, figures, pdf, periods
 from sales import pdf as rolls
 from sales.models import Quotation, Sale
-from shops.models import RIGHTS, ROLES, Member
+from shops.models import Member
 from shops.phones import display as display_phone, is_email, normalise
 from siteconfig.models import PlatformSettings
 from stock.models import Delivery, Product, StockMove
@@ -100,8 +100,22 @@ def ops_view(request):
     return JsonResponse({"ok": True, "results": results})
 
 
+LANDING = (("sell", "shopapp:sell"), ("invoices", "shopapp:quotations"), ("stock", "shopapp:stock"), ("expenses", "shopapp:expenses"),
+           ("customers", "shopapp:customers"), ("profit", "shopapp:reports"), ("close", "shopapp:close"))
+
+
+def first_page(member):
+    """The first menu this person may open, so nobody lands on a page they cannot use."""
+    for right, name in LANDING:
+        if member.may(right):
+            return reverse(name)
+    return reverse("shopapp:settings")
+
+
 def home(request):
-    return redirect("shopapp:sell")
+    if request.member is None:
+        return redirect("shopapp:owner")
+    return redirect(first_page(request.member))
 
 
 # Sell
@@ -439,9 +453,9 @@ def reports(request):
     data = figures.summary(request.shop, start, end, channel)
     daily = figures.daily(request.shop, start, end, channel)
     top = figures.top_products(request.shop, start, end, channel)
-    owing = figures.customers(request.shop)[:8]
+    owing = figures.customers(request.shop)[:8] if request.member.may("customers") else []
     products = Product.objects.filter(shop=request.shop, active=True)
-    low = [p for p in products if p.low][:6]
+    low = [p for p in products if p.low][:6] if request.member.may("stock") else []
     peak = max([d["net"] for d in daily] or [0]) or 1
     for d in daily:
         d["bar"] = int(d["net"] * 100 / peak)
@@ -481,11 +495,12 @@ def find(request):
     pages = [{"label": item["label"], "url": item["url"]} for group in menu(request)["shop_nav"] for item in group["items"] if low in item["label"].lower()]
     if pages:
         groups.append({"label": _t(request, "Pages"), "items": pages[:5]})
-    products = Product.objects.filter(shop=request.shop, active=True).filter(Q(name__icontains=q) | Q(barcode=q) | Q(category__icontains=q))[:6]
+    products = (Product.objects.filter(shop=request.shop, active=True).filter(Q(name__icontains=q) | Q(barcode=q) | Q(category__icontains=q))[:6]
+                if request.member.may("stock") else [])
     if products:
         groups.append({"label": _t(request, "Products"), "items": [{"label": p.name, "note": p.stock_label, "url": reverse("shopapp:product", args=[p.pk])}
                                                                    for p in products]})
-    if request.member.may("credit"):
+    if request.member.may("customers"):
         digits = "".join(ch for ch in q if ch.isdigit())
         match = Q(name__icontains=q) | (Q(phone__contains=digits[-9:]) if len(digits) >= 4 else Q(pk__in=[]))
         people = Customer.objects.filter(shop=request.shop, active=True).filter(match)[:5]
@@ -493,7 +508,7 @@ def find(request):
             groups.append({"label": _t(request, "Customers"), "items": [{"label": c.name, "note": display_phone(c.phone) if c.phone else "", "url": reverse("shopapp:statement", args=[c.pk])}
                                                                         for c in people]})
     number = q.lstrip("#")
-    if number.isdigit():
+    if number.isdigit() and request.member.may("sell"):
         sales = Sale.objects.filter(shop=request.shop, number=int(number))[:3]
         if sales:
             groups.append({"label": _t(request, "Receipts"), "items": [{"label": f"#{s.number}", "note": f"TSh {s.total:,}", "url": reverse("shopapp:receipt", args=[s.pk])}
@@ -507,7 +522,7 @@ def _estimates_on():
     return EstimateSettings.load().enabled
 
 
-@needs("profit")
+@needs("estimates")
 def estimates_view(request):
     """Trends, next month's estimate and advice. Worked out only when the owner asks, as it reads many records."""
     if not _estimates_on():
@@ -535,7 +550,7 @@ def estimates_view(request):
     return render(request, "shop/estimates.html", ctx)
 
 
-@needs("profit")
+@needs("estimates")
 def estimates_file(request):
     if not _estimates_on():
         raise Http404()
@@ -589,56 +604,15 @@ def settings_view(request):
         log(request, "changed", f"Shop settings: {shop.name}", "From the computer", shop=shop, platform=False)
         messages.success(request, _t(request, "Saved."))
         return redirect("shopapp:settings")
-    members = Member.objects.filter(shop=shop).select_related("user")
     from shops.services import memberships
 
-    return render(request, "shop/settings.html", {"members": members, "roles": [r for r in ROLES if r[0] != "owner"], "rights": RIGHTS,
-                                                  "my_shops": memberships(request.user)})
+    return render(request, "shop/settings.html", {"my_shops": memberships(request.user)})
 
 
 @owner_only
-@require_POST
 def staff(request):
-    shop = request.shop
-    role = request.POST.get("role", "")
-    if role not in ("cashier", "clerk", "helper"):
-        messages.error(request, _t(request, "Choose a role."))
-        return redirect("shopapp:settings")
-    rights = [r for r in request.POST.getlist("rights") if r in dict(RIGHTS)]
-    member_id = request.POST.get("id")
-    from accounts.models import User
-
-    if member_id:
-        m = get_object_or_404(Member, pk=member_id, shop=shop)
-        if m.is_owner:
-            return redirect("shopapp:settings")
-        if request.POST.get("remove") == "1":
-            m.remove()
-            log(request, "changed", f"Staff: {m.user}", "Removed from the shop", shop=shop, platform=False)
-            messages.success(request, _t(request, "Removed."))
-            return redirect("shopapp:settings")
-        m.role, m.rights, m.active, m.removed_at = role, rights, True, None
-        m.save()
-    else:
-        contact, name = request.POST.get("contact", "").strip(), request.POST.get("name", "").strip()[:120]
-        target = contact.lower() if is_email(contact) else normalise(contact)
-        if not target or not name:
-            messages.error(request, _t(request, "Type the person's name and phone number or email."))
-            return redirect("shopapp:settings")
-        field = "email" if is_email(target) else "phone"
-        user = User.objects.filter(**{field: target}).first()
-        if user is not None and user.is_staff:
-            messages.error(request, _t(request, "This number or email cannot be added."))
-            return redirect("shopapp:settings")
-        if user is None:
-            user = User.objects.create_user(name=name, lang=shop.lang, **{field: target})
-        m, created = Member.objects.get_or_create(shop=shop, user=user, defaults={"role": role, "rights": rights})
-        if not created:
-            m.role, m.rights, m.active, m.removed_at = role, rights, True, None
-            m.save()
-    log(request, "changed", f"Staff: {m.user}", f"Role {m.get_role_display()}", shop=shop, platform=False)
-    messages.success(request, _t(request, "Saved. They sign in with their phone number or email and a code."))
-    return redirect("shopapp:settings")
+    """Staff are managed for all shops at once from the owner's pages."""
+    return redirect("shopapp:owner_staff")
 
 
 def _picker_due(request):
@@ -672,7 +646,7 @@ def welcome(request):
         return render(request, "shop/welcome_pick.html", {"groups": groups(request.lang)})
     steps = [
         {"done": Product.objects.filter(shop=shop).exists(), "title": "Add your products", "text": "Name, how you buy and sell it, prices and the stock you have now.", "url": "shopapp:product_new"},
-        {"done": Member.objects.filter(shop=shop).count() > 1, "title": "Add your staff", "text": "They sign in with their own phone number. You choose what each one may do.", "url": "shopapp:settings"},
+        {"done": Member.objects.filter(shop=shop).count() > 1, "title": "Add your staff", "text": "They sign in with their phone number or email and a password. You choose the shops and menus each one may open.", "url": "shopapp:owner_staff"},
         {"done": Customer.objects.filter(shop=shop).exists(), "title": "Add customers who buy on credit", "text": "Set a credit limit and how many days they have to pay.", "url": "shopapp:customer_new"},
         {"done": DayClose.objects.filter(shop=shop).exists(), "title": "Close your first day", "text": "Count the cash in the drawer and Lejja shows any difference.", "url": "shopapp:close"},
     ]
@@ -720,7 +694,7 @@ def products_upload(request):
     return redirect(back)
 
 
-def plan(request):
+def plan(request, layout="shop/base.html", extra=None):
     shop = request.shop
     price = PlatformSettings.load().monthly_price
     if request.method == "POST":
@@ -728,7 +702,7 @@ def plan(request):
             return render(request, "shop/denied.html", status=403)
         if over_limit(f"pay:{shop.pk}", 6, 900):
             messages.error(request, _t(request, "Too many attempts. Please wait a few minutes."))
-            return redirect("shopapp:plan")
+            return redirect(request.path)
         try:
             months = int(request.POST.get("months", "1") or 1)
         except ValueError:
@@ -739,9 +713,9 @@ def plan(request):
             messages.success(request, _t(request, "Check your phone and enter your PIN to pay."))
         except billing.BillingError as error:
             messages.error(request, _t(request, str(error)))
-        return redirect("shopapp:plan")
-    payments = PlanPayment.objects.filter(shop=shop)
-    return render(request, "shop/plan.html", {"price": price, "page": paginate(request, payments, 10),
+        return redirect(request.path)
+    payments = PlanPayment.objects.filter(owner_id=shop.owner_id)
+    return render(request, "shop/plan.html", {"layout": layout, **(extra or {}), "price": price, "page": paginate(request, payments, 10),
                                               "methods": [m for m in PAY_METHODS if m[0] in ("mpesa", "tigo", "airtel", "halopesa")], "months": [1, 2, 3, 6, 12]})
 
 

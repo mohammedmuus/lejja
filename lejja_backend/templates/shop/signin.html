@@ -18,29 +18,42 @@
     <div class="box rise">
       <div class="spread" style="margin-bottom:22px"><a href="{% url 'website:home' %}" class="row hide-d" style="gap:8px">{% logo 32 %}<b>Lejja</b></a>{% include "partials/toggles.html" %}</div>
       <div class="mscene" data-fit>{% include "partials/daftari.html" %}</div>
-      <div class="seg tabs"><a href="{% url 'shopapp:signin' %}" class="{% if tab == 'signin' %}on{% endif %}">{% t 'Sign in' %}</a><a href="{% url 'shopapp:signup' %}" class="{% if tab == 'signup' %}on{% endif %}">{% t 'Open your shop' %}</a></div>
+      <div class="seg tabs"><a href="{% url 'shopapp:signin' %}?tab=signup" class="{% if tab == 'signup' %}on{% endif %}">{% t 'Open your shop' %}</a><a href="{% url 'shopapp:signin' %}?tab=signin" class="{% if tab == 'signin' %}on{% endif %}">{% t 'Sign in' %}</a></div>
       <div class="card glass">
       {% if tab == 'signin' %}
         <h2>{% t 'Welcome back' %}</h2>
-        <p class="muted" style="margin:4px 0 16px">{% t 'Type the phone number or email you use with Lejja. We send you a 6 digit code.' %}</p>
-        <form method="post">{% csrf_token %}
+        <p class="muted" style="margin:4px 0 16px">{% t 'Sign in with the phone number or email you use with Lejja and your password.' %}</p>
+        {% if missing %}<div class="note amber" style="margin-bottom:12px">{% t 'No Lejja account uses this number or email. Open your shop first.' %} <a href="{% url 'shopapp:signin' %}?tab=signup"><b>{% t 'Open your shop' %}</b></a></div>{% endif %}
+        <form method="post" action="{% url 'shopapp:signin' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">{% csrf_token %}
           <label class="field"><span>{% t 'Phone number or email' %}</span><input name="target" value="{{ target|default:'' }}" required autocomplete="username" inputmode="email" placeholder="0712 345 678"></label>
-          <button class="btn main" style="width:100%">{% t 'Send me a code' %}</button>
+          <label class="field"><span>{% t 'Password' %}</span><input type="password" name="password" required autocomplete="current-password" minlength="1" maxlength="128"></label>
+          <button class="btn main" style="width:100%">{% t 'Sign in' %}</button>
         </form>
+        <p class="small" style="margin-top:12px"><a href="{% url 'shopapp:password' %}"><b>{% t 'First time here or forgot your password?' %}</b></a></p>
       {% else %}
         <h2>{% t 'Open your shop' %}</h2>
-        <p class="muted" style="margin:4px 0 16px">{% t 'Start with a trial. No card is needed.' %}</p>
-        <form method="post">{% csrf_token %}
+        <p class="muted" style="margin:4px 0 16px">{% t 'Start with a trial. No card is needed.' %} {% t 'One plan covers all your shops.' %}</p>
+        <form method="post" action="{% url 'shopapp:signup' %}" data-shops>{% csrf_token %}
           <label class="field"><span>{% t 'Your name' %}</span><input name="name" value="{{ form.name|default:'' }}" required maxlength="120" autocomplete="name"></label>
-          <label class="field"><span>{% t 'Shop name' %}</span><input name="shop_name" value="{{ form.shop_name|default:'' }}" required maxlength="120"></label>
-          <label class="field"><span>{% t 'Area' %}</span><input name="area" value="{{ form.area|default:'' }}" maxlength="120" placeholder="Kariakoo, Dar es Salaam"></label>
-          <div class="field"><span>{% t 'You sell' %}</span>
-            <div class="seg">
-              <label><input type="radio" name="sells" value="retail" {% if form.sells == 'retail' %}checked{% endif %}><span>{% t 'Retail' %}</span></label>
-              <label><input type="radio" name="sells" value="wholesale" {% if form.sells == 'wholesale' %}checked{% endif %}><span>{% t 'Wholesale' %}</span></label>
-              <label><input type="radio" name="sells" value="both" {% if form.sells == 'both' %}checked{% endif %}><span>{% t 'Both' %}</span></label>
-            </div></div>
+          <div data-shop-rows>
+          {% for row in form.shops %}<fieldset class="shoprow">
+            <div class="spread"><span class="label">{% t 'Shop' %} <span data-shop-n>{{ forloop.counter }}</span></span>{% if not forloop.first %}<button type="button" class="btn sm ghost" data-shop-remove>{% t 'Remove' %}</button>{% endif %}</div>
+            <label class="field"><span>{% t 'Shop name' %}</span><input name="shop_name" value="{{ row.name|default:'' }}" {% if forloop.first %}required{% endif %} maxlength="120"></label>
+            <div class="grid2"><label class="field"><span>{% t 'Area' %}</span><input name="area" value="{{ row.area|default:'' }}" maxlength="120" placeholder="Kariakoo, Dar es Salaam"></label>
+            <label class="field"><span>{% t 'You sell' %}</span><select name="sells_list"><option value="retail" {% if row.sells == 'retail' %}selected{% endif %}>{% t 'Retail' %}</option><option value="wholesale" {% if row.sells == 'wholesale' %}selected{% endif %}>{% t 'Wholesale' %}</option><option value="both" {% if row.sells == 'both' or not row.sells %}selected{% endif %}>{% t 'Both' %}</option></select></label></div>
+          </fieldset>{% endfor %}
+          </div>
+          <button type="button" class="btn sm" data-shop-add style="margin:-2px 0 14px">{% icon 'plus' 15 %}{% t 'Add another shop' %}</button>
+          <template data-shop-template><fieldset class="shoprow">
+            <div class="spread"><span class="label">{% t 'Shop' %} <span data-shop-n></span></span><button type="button" class="btn sm ghost" data-shop-remove>{% t 'Remove' %}</button></div>
+            <label class="field"><span>{% t 'Shop name' %}</span><input name="shop_name" maxlength="120"></label>
+            <div class="grid2"><label class="field"><span>{% t 'Area' %}</span><input name="area" maxlength="120"></label>
+            <label class="field"><span>{% t 'You sell' %}</span><select name="sells_list"><option value="retail">{% t 'Retail' %}</option><option value="wholesale">{% t 'Wholesale' %}</option><option value="both" selected>{% t 'Both' %}</option></select></label></div>
+          </fieldset></template>
           <label class="field"><span>{% t 'Phone number or email' %}</span><input name="target" value="{{ form.target|default:'' }}" required autocomplete="username" placeholder="0712 345 678"></label>
+          <div class="grid2"><label class="field"><span>{% t 'Password' %}</span><input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <label class="field"><span>{% t 'Password again' %}</span><input type="password" name="password2" required minlength="8" maxlength="128" autocomplete="new-password"></label></div>
+          <p class="muted small" style="margin:-4px 0 12px">{% t 'At least 8 characters, with letters as well as numbers.' %}</p>
           <button class="btn main" style="width:100%">{% t 'Send me a code' %}</button>
           <p class="muted small" style="margin-top:12px">{% t 'By opening a shop you accept the' %} <a href="{% url 'website:terms' %}"><b>{% t 'Terms' %}</b></a> {% t 'and the' %} <a href="{% url 'website:privacy' %}"><b>{% t 'Privacy' %}</b></a>.</p>
         </form>

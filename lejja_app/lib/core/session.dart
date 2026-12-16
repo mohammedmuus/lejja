@@ -10,7 +10,7 @@ import 'db.dart';
 import 'i18n.dart';
 import 'store.dart';
 
-enum Stage { starting, offline, update, signedOut, locked, signedIn }
+enum Stage { starting, offline, update, signedOut, locked, owner, choose, signedIn }
 
 /// Who is signed in, which shop is open and what the app shows first.
 class Session extends ChangeNotifier with WidgetsBindingObserver {
@@ -40,6 +40,15 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _leftAt;
 
   String get name => '${user['name'] ?? ''}';
+
+  /// The account owns at least one shop, so it opens on the dashboard of all its shops.
+  bool get isOwner => user['owner'] == true;
+
+  /// Owners and staff of several shops can go back to their list of shops.
+  bool get manyShops => isOwner || shops.length > 1;
+
+  /// The first screen shows Open your shop to new people and Sign in to people who used this phone before.
+  bool known = false;
   bool get signupOpen => config['signup_open'] != false;
 
   // Opening the app
@@ -47,6 +56,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     Prefs.lang.value = await store.lang() ?? 'sw';
     Prefs.theme.value = await store.theme() == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    known = await store.known();
     try {
       AppConfig.version = (await PackageInfo.fromPlatform()).version;
     } catch (_) {}
@@ -113,7 +123,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await _takeMe(await api.get('/me/'));
       } on ApiError catch (_) {}
-      await _openShop();
+      await _land();
     } on ApiError catch (e) {
       if (e.status == 426) return;
       if (e.offline && shops.isNotEmpty) {
@@ -153,7 +163,45 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> switchShop(String id) => _openShop(id);
 
-  // Signing in with a code
+  /// Where a signed in person starts: owners on all their shops, staff of several shops on the list of their shops.
+  Future<void> _land() async {
+    if (isOwner) {
+      _closeBooks();
+      _go(Stage.owner);
+    } else if (shops.length > 1) {
+      _closeBooks();
+      _go(Stage.choose);
+    } else {
+      await _openShop();
+    }
+  }
+
+  /// Leaves the open shop for the dashboard of all shops, or the list of the person's shops.
+  Future<void> showShops() async {
+    await books?.sync();
+    try {
+      await _takeMe(await api.get('/me/'));
+    } on ApiError catch (_) {}
+    _closeBooks();
+    _go(isOwner ? Stage.owner : Stage.choose);
+  }
+
+  /// Fetches the account's shops again, after the owner adds one.
+  Future<void> refreshShops() async {
+    try {
+      await _takeMe(await api.get('/me/'));
+      notifyListeners();
+    } on ApiError catch (_) {}
+  }
+
+  void _closeBooks() {
+    final old = books;
+    books = null;
+    api.shopId = '';
+    old?.dispose();
+  }
+
+  // Signing in
   Future<Map<String, dynamic>> deviceFields() async => {'platform': AppConfig.platform, 'device_name': AppConfig.deviceName, 'install_id': await store.installId()};
 
   Future<void> accept(Map<String, dynamic> data) async {
@@ -164,7 +212,9 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     notice = null;
     flash = data['notice'] is String ? data['notice'] as String : null;
     offerUnlock = !await store.unlockAsked();
-    await _openShop();
+    known = true;
+    await store.markKnown();
+    await _land();
   }
 
   // Language and theme
@@ -172,7 +222,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     Prefs.lang.value = lang;
     await store.setLang(lang);
     notifyListeners();
-    if (tell && stage == Stage.signedIn) {
+    if (tell && _inside) {
       try {
         await api.post('/me/', body: {'lang': lang});
       } catch (_) {}
@@ -256,7 +306,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     final fails = await store.pinFails() + 1;
     await store.setPinFails(fails);
     if (fails >= pinTries) {
-      await _signedOutLocally(t('Too many wrong PINs. Please sign in again with a code.'));
+      await _signedOutLocally(t('Too many wrong PINs. Please sign in again.'));
       return 0;
     }
     return pinTries - fails;
@@ -278,7 +328,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       final left = _leftAt;
       _leftAt = null;
-      if (stage == Stage.signedIn && unlockOn && left != null && DateTime.now().difference(left) >= AppConfig.lockAfter) {
+      if (_inside && unlockOn && left != null && DateTime.now().difference(left) >= AppConfig.lockAfter) {
         api.clearTokens();
         _go(Stage.locked);
       } else if (stage == Stage.signedIn) {
@@ -293,7 +343,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await api.post(everywhere ? '/auth/signout-everywhere/' : '/auth/signout/');
     } catch (_) {}
-    await _signedOutLocally(everywhere ? t('Signed out on every device.') : null);
+    await _signedOutLocally(everywhere ? t('Signed out on every device.') : t('Signed out successfully.'));
   }
 
   Future<void> endLocally(String message) => _signedOutLocally(message);
@@ -318,10 +368,12 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _ended() {
-    if (stage == Stage.signedIn || stage == Stage.locked) _signedOutLocally(t('Please sign in again.'));
+    if (_inside || stage == Stage.locked) _signedOutLocally(t('Please sign in again.'));
   }
 
   void _mustUpdate() => _go(Stage.update);
+
+  bool get _inside => stage == Stage.signedIn || stage == Stage.owner || stage == Stage.choose;
 
   void _go(Stage next) {
     stage = next;

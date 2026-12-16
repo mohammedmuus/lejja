@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import views_auth as auth
+from . import views_owner as owner
 
 app_name = "shopapp"
 
@@ -12,6 +13,17 @@ urlpatterns = [
     path("code/", auth.code, name="code"),
     path("signout/", auth.signout, name="signout"),
     path("switch/", auth.switch, name="switch"),
+    path("password/", auth.password, name="password"),
+    path("choose/", owner.choose, name="choose"),
+    path("owner/", owner.owner, name="owner"),
+    path("owner/report.pdf", owner.owner_report, name="owner_report"),
+    path("owner/shops/new/", owner.owner_shop_new, name="owner_shop_new"),
+    path("owner/staff/", owner.owner_staff, name="owner_staff"),
+    path("owner/staff/new/", owner.owner_staff_form, name="owner_staff_new"),
+    path("owner/staff/<uuid:public_id>/", owner.owner_staff_form, name="owner_staff_edit"),
+    path("owner/staff/<uuid:public_id>/remove/", owner.owner_staff_remove, name="owner_staff_remove"),
+    path("owner/staff/<uuid:public_id>/invite/", owner.owner_staff_invite, name="owner_staff_invite"),
+    path("owner/plan/", owner.owner_plan, name="owner_plan"),
     path("welcome/", views.welcome, name="welcome"),
     path("ops/", views.ops_view, name="ops"),
     path("sell/", views.sell, name="sell"),

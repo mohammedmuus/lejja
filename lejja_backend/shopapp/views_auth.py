@@ -1,11 +1,13 @@
 from django.contrib import messages
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth import login, logout
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from accounts import codes
+from accounts import codes, passwords
 from accounts.closing import keep
 from accounts.models import User
 from audit.utils import log
@@ -18,24 +20,136 @@ from siteconfig.models import PlatformSettings, SiteSettings
 BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
+MAX_SHOPS = 10
+KNOWN = "lj_known"
+
+
 def _ip(request):
     return request.META.get("REMOTE_ADDR", "")
 
 
 def _account(target):
-    field = "email" if is_email(target) else "phone"
-    return User.objects.filter(**{field: target}, is_active=True, is_staff=False).first()
+    return passwords.account(target)
+
+
+def _tab(request):
+    """Open your shop for new visitors; Sign in for people who signed in on this device before or were sent here."""
+    if request.GET.get("tab") in ("signin", "signup"):
+        return request.GET["tab"]
+    return "signin" if request.COOKIES.get(KNOWN) or request.GET.get("next") or request.GET.get("out") else "signup"
+
+
+def _shops_from(post):
+    """The shops typed on the open-your-shop form: one row per shop, up to ten."""
+    names, areas, sells = post.getlist("shop_name"), post.getlist("area"), post.getlist("sells_list") or post.getlist("sells")
+    rows = []
+    for i, name in enumerate(names[:MAX_SHOPS]):
+        name = name.strip()[:120]
+        if not name:
+            continue
+        sell = sells[i] if i < len(sells) else "both"
+        rows.append({"name": name, "area": (areas[i] if i < len(areas) else "").strip()[:120], "sells": sell if sell in ("retail", "wholesale", "both") else "both"})
+    return rows
+
+
+def signin(request):
+    if request.user.is_authenticated and not request.user.is_staff:
+        return redirect("shopapp:home")
+    tab = _tab(request)
+    if request.method != "POST":
+        return render(request, "shop/signin.html", {"tab": tab, "form": {"shops": [{"sells": "both"}]}})
+    target = codes.clean_target(request.POST.get("target", ""))
+    shown = request.POST.get("target", "")[:254]
+    error, kind = "", ""
+    if not target:
+        error = "Type your phone number or email."
+    elif over_limit(f"web-signin:{_ip(request)}", 20, 900):
+        error = "Too many attempts. Please wait a few minutes."
+    else:
+        try:
+            user = passwords.check(target, request.POST.get("password", ""))
+            return _finish(request, user, "password")
+        except passwords.LoginError as exc:
+            error, kind = str(exc), exc.kind
+    if kind == "unset":
+        return _send_set_code(request, target, notice=error)
+    if kind == "temp":
+        # The temporary password from the invitation is right: keep it on the server and ask for their own password.
+        response = _start(request, target, "reset")
+        request.session["temp_code"] = request.POST.get("password", "")[:20]
+        messages.info(request, tr(error, request.lang))
+        return response
+    messages.error(request, tr(error, request.lang))
+    return render(request, "shop/signin.html", {"tab": "signin", "target": shown, "missing": kind == "missing", "form": {"shops": [{"sells": "both"}]}})
+
+
+def signup(request):
+    site = SiteSettings.load()
+    if request.method != "POST":
+        return render(request, "shop/signin.html", {"tab": "signup", "form": {"shops": [{"sells": "both"}]}})
+    data = {k: request.POST.get(k, "").strip()[:254] for k in ("name", "target")}
+    shops = _shops_from(request.POST)
+    target = codes.clean_target(data["target"])
+    password, again = request.POST.get("password", ""), request.POST.get("password2", "")
+    error = ""
+    if not site.signup_open:
+        error = "New shops cannot sign up right now. Please try again soon."
+    elif not data["name"][:120] or not shops:
+        error = "Type your name and the shop's name."
+    elif not target:
+        error = "Type your phone number or email."
+    elif User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
+        error = "This number or email already has a Lejja account. Sign in instead."
+    else:
+        error = passwords.problem(password, again)
+    if not error and over_limit(f"web-code:{_ip(request)}", 10, 900):
+        error = "Too many codes asked for. Please wait a few minutes."
+    if not error:
+        payload = {"name": data["name"][:120], "shops": shops, "password": make_password(password)}
+        try:
+            codes.send(target, "signup", payload=payload, lang=request.lang)
+            return _start(request, target, "signup")
+        except codes.CodeError as exc:
+            if exc.recent:
+                from accounts.models import LoginCode
+
+                LoginCode.objects.filter(target=target, purpose="signup", used_at__isnull=True).update(payload=payload)
+                return _start(request, target, "signup")
+            error = str(exc)
+    messages.error(request, tr(error, request.lang))
+    return render(request, "shop/signin.html", {"tab": "signup", "form": {**data, "shops": shops or [{"sells": "both"}]}})
 
 
 def _start(request, target, purpose):
+    if request.session.get("code_target") != target:
+        request.session.pop("temp_code", None)
     request.session["code_target"] = target
     request.session["code_purpose"] = purpose
     return redirect("shopapp:code")
 
 
-def signin(request):
-    if request.user.is_authenticated and not request.user.is_staff:
-        return redirect("shopapp:sell")
+def _send_set_code(request, target, notice=""):
+    """Starts setting a password: uses a working invitation if there is one, else sends a new code."""
+    user = _account(target)
+    if user is None:
+        messages.error(request, tr("No Lejja account uses this number or email. Open your shop first.", request.lang))
+        return redirect(reverse("shopapp:signin") + "?tab=signup")
+    if notice:
+        messages.info(request, tr(notice, request.lang))
+    if codes.pending_invite(target) is None:
+        try:
+            codes.send(target, "reset", user=user, lang=request.lang)
+        except codes.CodeError as exc:
+            if not exc.recent:
+                messages.error(request, tr(str(exc), request.lang))
+                return redirect(reverse("shopapp:password") + f"?to={target}")
+    else:
+        messages.info(request, tr("Use the temporary password from your invitation.", request.lang))
+    return _start(request, target, "reset")
+
+
+def password(request):
+    """First time or forgot password: the person types their phone or email and gets a code."""
     if request.method == "POST":
         target = codes.clean_target(request.POST.get("target", ""))
         if not target:
@@ -43,98 +157,90 @@ def signin(request):
         elif over_limit(f"web-code:{_ip(request)}", 10, 900):
             messages.error(request, tr("Too many codes asked for. Please wait a few minutes.", request.lang))
         else:
-            user = _account(target)
-            if user is not None:
-                try:
-                    codes.send(target, "signin", user=user, lang=request.lang)
-                except codes.CodeError as error:
-                    if error.recent:
-                        return _start(request, target, "signin")
-                    messages.error(request, tr(str(error), request.lang))
-                    return render(request, "shop/signin.html", {"tab": "signin", "target": request.POST.get("target", "")})
-            return _start(request, target, "signin")
-    return render(request, "shop/signin.html", {"tab": "signin"})
-
-
-def signup(request):
-    site = SiteSettings.load()
-    if request.method == "POST":
-        data = {k: request.POST.get(k, "").strip()[:120] for k in ("name", "shop_name", "area", "sells", "target")}
-        target = codes.clean_target(data["target"])
-        error = ""
-        if not site.signup_open:
-            error = "New shops cannot sign up right now. Please try again soon."
-        elif not data["name"] or not data["shop_name"]:
-            error = "Type your name and the shop's name."
-        elif not target:
-            error = "Type your phone number or email."
-        elif _account(target) is not None or User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
-            error = "This number or email already has a Lejja account. Sign in instead."
-        elif over_limit(f"web-code:{_ip(request)}", 10, 900):
-            error = "Too many codes asked for. Please wait a few minutes."
-        if not error:
-            payload = {"name": data["name"], "shop_name": data["shop_name"], "area": data["area"],
-                       "sells": data["sells"] if data["sells"] in ("retail", "wholesale", "both") else "both"}
-            try:
-                codes.send(target, "signup", payload=payload, lang=request.lang)
-                return _start(request, target, "signup")
-            except codes.CodeError as exc:
-                error = str(exc)
-        messages.error(request, tr(error, request.lang))
-        return render(request, "shop/signin.html", {"tab": "signup", "form": data})
-    return render(request, "shop/signin.html", {"tab": "signup", "form": {"sells": "both"}})
+            return _send_set_code(request, target)
+    return render(request, "shop/password.html", {"target": request.GET.get("to", "")[:254]})
 
 
 def code(request):
     target, purpose = request.session.get("code_target"), request.session.get("code_purpose")
-    if not target:
+    if not target or purpose not in ("signup", "reset"):
         return redirect("shopapp:signin")
     config = PlatformSettings.load()
     shown = mask_email(target) if is_email(target) else masked(target)
-    context = {"shown": shown, "channel": "email" if is_email(target) else "sms", "minutes": config.code_minutes, "wait": config.resend_seconds}
-    if request.method == "POST":
-        if request.POST.get("action") == "resend":
-            try:
-                user = _account(target)
-                if purpose == "signin" and user is None:
-                    pass
-                else:
-                    from accounts.models import LoginCode
+    invite = purpose == "reset" and codes.pending_invite(target) is not None
+    temp = purpose == "reset" and bool(request.session.get("temp_code"))
+    context = {"shown": shown, "channel": "email" if is_email(target) else "sms", "minutes": config.code_minutes, "wait": config.resend_seconds,
+               "purpose": purpose, "invite": invite, "temp": temp}
+    if request.method != "POST":
+        return render(request, "shop/code.html", context)
+    if request.POST.get("action") == "resend":
+        try:
+            from accounts.models import LoginCode
 
-                    previous = LoginCode.objects.filter(target=target, purpose=purpose).order_by("-created_at").first()
-                    codes.send(target, purpose, user=user, payload=previous.payload if previous else None, lang=request.lang)
-                messages.success(request, tr("We sent a new code.", request.lang))
-            except codes.CodeError as error:
-                context["wait"] = error.wait
-                messages.error(request, tr(str(error), request.lang))
-            return render(request, "shop/code.html", context)
-        if over_limit(f"web-check:{_ip(request)}", 25, 900):
-            messages.error(request, tr("Too many attempts. Please wait a few minutes.", request.lang))
+            if purpose == "reset":
+                codes.send(target, "reset", user=_account(target), lang=request.lang)
+            else:
+                previous = LoginCode.objects.filter(target=target, purpose="signup").order_by("-created_at").first()
+                codes.send(target, "signup", payload=previous.payload if previous else None, lang=request.lang)
+            messages.success(request, tr("We sent a new code.", request.lang))
+        except codes.CodeError as error:
+            context["wait"] = error.wait
+            messages.error(request, tr(str(error), request.lang))
+        return render(request, "shop/code.html", {**context, "invite": False})
+    if over_limit(f"web-check:{_ip(request)}", 25, 900):
+        messages.error(request, tr("Too many attempts. Please wait a few minutes.", request.lang))
+        return render(request, "shop/code.html", {**context, "wait": 0})
+    if purpose == "reset":
+        user = _account(target)
+        problem = passwords.problem(request.POST.get("password", ""), request.POST.get("password2", ""), user)
+        if user is None or problem:
+            messages.error(request, tr(problem or "No Lejja account uses this number or email. Open your shop first.", request.lang))
             return render(request, "shop/code.html", {**context, "wait": 0})
         try:
-            record = codes.check(target, purpose, request.POST.get("code", ""))
+            codes.check_set(target, request.session.get("temp_code") if temp else request.POST.get("code", ""))
         except codes.CodeError as error:
+            request.session.pop("temp_code", None)
             messages.error(request, tr(str(error), request.lang))
-            return render(request, "shop/code.html", {**context, "wait": 0})
-        if purpose == "signin":
-            user = _account(target)
-            if user is None:
-                messages.error(request, tr("That code is not right. Check it and try again.", request.lang))
-                return render(request, "shop/code.html", {**context, "wait": 0})
-            return _finish(request, user, "code")
-        if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
-            messages.error(request, tr("This number or email already has a Lejja account. Sign in instead.", request.lang))
-            return redirect("shopapp:signin")
-        data = record.payload or {}
-        with transaction.atomic():
-            fields = {"email": target} if is_email(target) else {"phone": target}
-            user = User.objects.create_user(name=data.get("name", ""), lang=request.lang, theme=request.theme, **fields)
-            shop = open_shop(user, data.get("shop_name", ""), data.get("area", ""), data.get("sells", "both"), phone=fields.get("phone", ""),
-                             email=fields.get("email", ""))
+            return render(request, "shop/code.html", {**context, "temp": False, "wait": 0})
+        request.session.pop("temp_code", None)
+        passwords.set_new(user, request.POST["password"])
+        user.refresh_from_db()
+        log(request, "changed", "Shop account", "Password set", actor=user, platform=False)
+        messages.success(request, tr("Your password is set.", request.lang))
+        return _finish(request, user, "new password")
+    try:
+        record = codes.check(target, "signup", request.POST.get("code", ""))
+    except codes.CodeError as error:
+        messages.error(request, tr(str(error), request.lang))
+        return render(request, "shop/code.html", {**context, "wait": 0})
+    if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
+        messages.error(request, tr("This number or email already has a Lejja account. Sign in instead.", request.lang))
+        return redirect(reverse("shopapp:signin") + "?tab=signin")
+    user, made = create_owner(target, record, request.lang, request.theme)
+    for shop in made:
         log(request, "created", f"Shop: {shop.name}", f"New shop {shop.number}, trial started", actor=user, shop=shop, platform=False)
-        request.session["shop"] = str(shop.pk)
-        return _finish(request, user, "new shop", welcome=True)
-    return render(request, "shop/code.html", context)
+    if len(made) == 1:
+        request.session["shop"] = str(made[0].pk)
+    return _finish(request, user, "new shop", welcome=len(made) == 1)
+
+
+def create_owner(target, record, lang, theme=""):
+    """The account and shops from a confirmed sign up code. The code's saved details are wiped once used."""
+    from accounts.models import LoginCode
+
+    data = record.payload or {}
+    rows = data.get("shops") or ([{"name": data.get("shop_name", ""), "area": data.get("area", ""), "sells": data.get("sells", "both")}]
+                                 if data.get("shop_name") else [])
+    with transaction.atomic():
+        fields = {"email": target} if is_email(target) else {"phone": target}
+        user = User.objects.create_user(name=data.get("name", "")[:120], lang=lang, theme=theme, **fields)
+        if data.get("password"):
+            user.password = data["password"]
+            user.save(update_fields=["password"])
+        made = [open_shop(user, r.get("name", "")[:120], r.get("area", "")[:120], r.get("sells", "both"), phone=fields.get("phone", ""),
+                          email=fields.get("email", "")) for r in rows[:MAX_SHOPS] if r.get("name")]
+        LoginCode.objects.filter(pk=record.pk).update(payload={})
+    return user, made
 
 
 def _finish(request, user, how, welcome=False):
@@ -152,11 +258,15 @@ def _finish(request, user, how, welcome=False):
         request.lang = user.lang
     log(request, "signed_in", "Shop account", f"Computer, {how}", actor=user, platform=False)
     if welcome:
-        return redirect("shopapp:welcome")
-    nxt = request.GET.get("next", "")
-    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}) and nxt.startswith("/app/"):
-        return redirect(nxt)
-    return redirect("shopapp:sell")
+        response = redirect("shopapp:welcome")
+    else:
+        nxt = request.GET.get("next", "")
+        if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}) and nxt.startswith("/app/") and not nxt.startswith("/app/signout"):
+            response = redirect(nxt)
+        else:
+            response = redirect("shopapp:home")
+    response.set_cookie(KNOWN, "1", max_age=365 * 24 * 3600, samesite="Lax", secure=request.is_secure(), httponly=True)
+    return response
 
 
 def account_delete(request):
@@ -181,13 +291,20 @@ def account_delete(request):
 def signout(request):
     if request.user.is_authenticated:
         log(request, "signed_out", "Shop account", "Computer", platform=False)
+    lang = request.lang
     logout(request)
-    return redirect("website:home")
+    messages.success(request, tr("Signed out successfully.", lang))
+    return redirect(reverse("shopapp:signin") + "?tab=signin&out=1")
 
 
 @require_POST
 def switch(request):
+    """Enters one of the person's shops. Only a shop they work in or own can be chosen."""
+    from .views import first_page
+
     member = member_of(request.user, request.POST.get("shop", "")) if request.POST.get("shop") else None
-    if member is not None:
-        request.session["shop"] = str(member.shop_id)
-    return redirect("shopapp:sell")
+    if member is None or member.shop.state != "active":
+        messages.error(request, tr("You do not work in this shop.", request.lang))
+        return redirect("shopapp:home")
+    request.session["shop"] = str(member.shop_id)
+    return redirect(first_page(member))

@@ -175,12 +175,15 @@
     return true;
   };
   $$("form[method=post], form[method=POST]").forEach(function (f) {
-    on(f, "submit", function (e) { if (f.getAttribute("data-sending") === "1") { e.preventDefault(); } else { sendOnce(f); } });
+    on(f, "submit", function (e) {
+      if (f.hasAttribute("data-confirm") && f.getAttribute("data-asked") !== "1") { return; }
+      if (f.getAttribute("data-sending") === "1") { e.preventDefault(); } else { sendOnce(f); }
+    });
   });
   $$(".code-input").forEach(function (i) {
     on(i, "input", function () {
       i.value = i.value.replace(/\D/g, "").slice(0, 6);
-      if (i.value.length === 6 && i.form && sendOnce(i.form)) { i.form.submit(); }
+      if (i.value.length === 6 && i.form && !i.form.querySelector("input[type=password]") && sendOnce(i.form)) { i.form.submit(); }
     });
   });
 
@@ -368,6 +371,50 @@
     show();
     draw();
   }
+
+  /* Open your shop: more than one shop on the same form, up to ten */
+  var shopForm = $("[data-shops]");
+  if (shopForm) {
+    var rowsBox = $("[data-shop-rows]", shopForm), shopTpl = $("[data-shop-template]", shopForm), addShop = $("[data-shop-add]", shopForm);
+    var renumber = function () {
+      $$(".shoprow", rowsBox).forEach(function (row, i) { var n = $("[data-shop-n]", row); if (n) { n.textContent = String(i + 1); } });
+      addShop.hidden = $$(".shoprow", rowsBox).length >= 10;
+    };
+    on(addShop, "click", function () {
+      var row = shopTpl.content.firstElementChild.cloneNode(true);
+      rowsBox.appendChild(row);
+      renumber();
+      var first = $("input", row);
+      if (first) { first.focus(); }
+    });
+    on(rowsBox, "click", function (e) {
+      var b = e.target.closest("[data-shop-remove]");
+      if (b) { b.closest(".shoprow").remove(); renumber(); }
+    });
+    renumber();
+  }
+
+  /* Staff form: picking a role ticks that role's usual menus, which the owner can still change */
+  var staffForm = $("[data-staff-form]");
+  if (staffForm) {
+    var roleDefaults = {};
+    try { roleDefaults = JSON.parse(staffForm.getAttribute("data-defaults") || "{}"); } catch (err) { roleDefaults = {}; }
+    on($("[data-role]", staffForm), "change", function (e) {
+      var picked = roleDefaults[e.target.value] || [];
+      $$("input[name=rights]", staffForm).forEach(function (box) { box.checked = picked.indexOf(box.value) !== -1; });
+    });
+  }
+
+  /* A form that asks once more on the page before it is sent */
+  $$("form[data-confirm]").forEach(function (f) {
+    on(f, "submit", function (e) {
+      if (f.getAttribute("data-asked") === "1") { return; }
+      e.preventDefault();
+      f.setAttribute("data-asked", "1");
+      var b = $("button", f);
+      if (b) { b.textContent = f.getAttribute("data-confirm"); }
+    });
+  });
 
   /* First screen picker: one group of products at a time */
   var picker = $("[data-picker]");

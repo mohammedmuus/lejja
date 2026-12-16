@@ -1,6 +1,5 @@
 import json
 import logging
-import re
 import secrets
 
 from django.conf import settings
@@ -165,17 +164,11 @@ def csrf_failure(request, reason=""):
 
 def get_the_app(request):
     """
-    The link to share for the app. Chat apps get the app card; people go straight to the download,
-    the Play Store or the App Store by their phone, or to the app section of the home page.
+    The link to share for the app. Chat apps get the app download card; people land on the
+    app section of the home page, where the download buttons are.
     """
     from lejja.share import PREVIEW_BOTS, preview_page
 
     if PREVIEW_BOTS.search(request.headers.get("User-Agent", "")):
         return HttpResponse(preview_page(request))
-    site = SiteSettings.load()
-    agent = request.headers.get("User-Agent", "")
-    if re.search(r"iPhone|iPad|iPod", agent) and site.appstore_link:
-        return redirect(site.appstore_link)
-    if "Android" in agent and (site.play_link or site.apk_link):
-        return redirect(site.play_link or site.apk_link)
     return redirect(reverse("website:home") + "#app")

@@ -1,11 +1,11 @@
 from django.conf import settings
-from django.db import transaction
+from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 
-from accounts import codes
+from accounts import codes, passwords
 from accounts.closing import keep
 from accounts.models import User
 from audit.utils import log
@@ -37,12 +37,14 @@ def _account(target):
 
 def shops_of(user):
     price = PlatformSettings.load().monthly_price
-    return [{**serial.shop(m.shop, m), "plan": serial.plan(plan_of(m.shop), price)} for m in memberships(user)]
+    return [{**serial.shop(m.shop, m), "plan": serial.plan(plan_of(m.shop), price)} for m in memberships(user).select_related("shop__owner")]
 
 
 def person(user):
+    from shops.team import owns
+
     return {"id": str(user.public_id), "name": user.name, "phone": user.phone or "", "email": user.email or "", "lang": user.lang or "sw",
-            "theme": user.theme or "light"}
+            "theme": user.theme or "light", "owner": owns(user)}
 
 
 @api_view(["GET"])
@@ -59,42 +61,89 @@ def config(request):
     })
 
 
+def _shops_payload(request):
+    rows = request.data.get("shops") if isinstance(request.data.get("shops"), list) else []
+    if not rows and text(request, "shop_name", 120):
+        rows = [{"name": text(request, "shop_name", 120), "area": text(request, "area", 120), "sells": text(request, "sells", 9)}]
+    out = []
+    for r in rows[:10]:
+        if not isinstance(r, dict):
+            continue
+        name = str(r.get("name") or "").strip()[:120]
+        sells = str(r.get("sells") or "both")
+        if name:
+            out.append({"name": name, "area": str(r.get("area") or "").strip()[:120], "sells": sells if sells in ("retail", "wholesale", "both") else "both"})
+    return out
+
+
+@api_view(["POST"])
+@public
+def signin(request):
+    """Phone number or email and password. Says plainly when no account uses the number, so people open a shop first."""
+    target = codes.clean_target(text(request, "target", 254))
+    if not target:
+        return fail("Type your phone number or email.", request=request)
+    if limited(request, "signin", 20, 900):
+        return fail("Too many attempts. Please wait a few minutes.", 429, request=request)
+    try:
+        user = passwords.check(target, str(request.data.get("password") or "")[:128])
+    except passwords.LoginError as error:
+        status = {"missing": 404, "wrong": 401, "locked": 429, "unset": 409, "temp": 409}[error.kind]
+        return fail(str(error), status, request=request, reason=error.kind, wait=error.wait)
+    return _signed_in(request, user, "password")
+
+
 @api_view(["POST"])
 @public
 def code_start(request):
     """
-    Sends a sign in or sign up code. Sign up carries the shop details, which
-    are only saved once the code is confirmed. A sign in for an unknown number
-    gets the same answer as a known one, so numbers cannot be checked here.
+    Sends a code: to open a shop (with the shops and the password, saved only
+    once the code is confirmed), or to set or reset a password. A staff member
+    invited by an owner uses the code from the invitation instead.
     """
     target = codes.clean_target(text(request, "target", 254))
-    purpose = "signup" if text(request, "purpose", 10) == "signup" else "signin"
+    purpose = text(request, "purpose", 10)
+    if purpose not in ("signup", "reset"):
+        return fail("Sign in with your phone number or email and your password. Update the app if you do not see the password box.", 400, request=request)
     if not target:
         return fail("Type your phone number or email.", request=request)
     if limited(request, "code", 8, 900):
         return fail("Too many codes asked for. Please wait a few minutes.", 429, request=request)
     user = _account(target)
-    payload = None
-    if purpose == "signup":
-        if not SiteSettings.load().signup_open:
-            return fail("New shops cannot sign up right now. Please try again soon.", 403, request=request)
-        if user is not None:
-            return fail("This number or email already has a Lejja account. Sign in instead.", 409, request=request)
-        name, shop_name = text(request, "name", 120), text(request, "shop_name", 120)
-        sells = text(request, "sells", 9)
-        if not name or not shop_name:
-            return fail("Type your name and the shop's name.", request=request)
-        payload = {"name": name, "shop_name": shop_name, "area": text(request, "area", 120), "sells": sells if sells in ("retail", "wholesale", "both") else "both"}
+    config = PlatformSettings.load()
+    answer = {"channel": "email" if is_email(target) else "sms", "minutes": config.code_minutes, "resend": config.resend_seconds, "invite": False}
+    if purpose == "reset":
+        if user is None:
+            return fail("No Lejja account uses this number or email. Open your shop first.", 404, request=request, reason="missing")
+        if codes.pending_invite(target) is not None:
+            return ok({**answer, "invite": True}, "Use the temporary password from your invitation.", request=request)
+        try:
+            codes.send(target, "reset", user=user, lang=lang(request))
+        except codes.CodeError as error:
+            if not error.recent:
+                return fail(str(error), 429, request=request, wait=error.wait)
+        return ok(answer, "We sent a 6 digit code.", request=request)
+    if not SiteSettings.load().signup_open:
+        return fail("New shops cannot sign up right now. Please try again soon.", 403, request=request)
+    if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
+        return fail("This number or email already has a Lejja account. Sign in instead.", 409, request=request)
+    name, shops = text(request, "name", 120), _shops_payload(request)
+    if not name or not shops:
+        return fail("Type your name and the shop's name.", request=request)
+    password = str(request.data.get("password") or "")[:128]
+    problem = passwords.problem(password, str(request.data.get("password2", password) or "")[:128])
+    if problem:
+        return fail(problem, request=request)
+    payload = {"name": name, "shops": shops, "password": make_password(password)}
     try:
-        if purpose == "signin" and user is None:
-            pass
-        else:
-            codes.send(target, purpose, user=user, payload=payload, lang=lang(request))
+        codes.send(target, "signup", payload=payload, lang=lang(request))
     except codes.CodeError as error:
-        return fail(str(error), 429, request=request, wait=error.wait)
-    minutes = PlatformSettings.load().code_minutes
-    return ok({"channel": "email" if is_email(target) else "sms", "minutes": minutes, "resend": PlatformSettings.load().resend_seconds},
-              "We sent a 6 digit code.", request=request)
+        if not error.recent:
+            return fail(str(error), 429, request=request, wait=error.wait)
+        from accounts.models import LoginCode
+
+        LoginCode.objects.filter(target=target, purpose="signup", used_at__isnull=True).update(payload=payload)
+    return ok(answer, "We sent a 6 digit code.", request=request)
 
 
 def _signed_in(request, user, how):
@@ -112,28 +161,40 @@ def _signed_in(request, user, how):
 @api_view(["POST"])
 @public
 def code_verify(request):
+    """Confirms a code: opens the account and its shops, or sets a new password. Either way the person is signed in."""
     target = codes.clean_target(text(request, "target", 254))
-    purpose = "signup" if text(request, "purpose", 10) == "signup" else "signin"
+    purpose = text(request, "purpose", 10)
+    if purpose not in ("signup", "reset"):
+        return fail("Sign in with your phone number or email and your password. Update the app if you do not see the password box.", 400, request=request)
     if limited(request, "code-check", 20, 900):
         return fail("Too many attempts. Please wait a few minutes.", 429, request=request)
+    if purpose == "reset":
+        user = _account(target)
+        password = str(request.data.get("password") or "")[:128]
+        problem = passwords.problem(password, str(request.data.get("password2", password) or "")[:128], user)
+        if user is None:
+            return fail("No Lejja account uses this number or email. Open your shop first.", 404, request=request, reason="missing")
+        if problem:
+            return fail(problem, request=request)
+        try:
+            codes.check_set(target, text(request, "code", 12))
+        except codes.CodeError as error:
+            return fail(str(error), 401 if not error.wait else 429, request=request, wait=error.wait)
+        passwords.set_new(user, password)
+        user.refresh_from_db()
+        log(request._request, "changed", "Shop account", "Password set", actor=user, platform=False)
+        return _signed_in(request, user, "new password")
     try:
-        record = codes.check(target, purpose, text(request, "code", 6))
+        record = codes.check(target, "signup", text(request, "code", 6))
     except codes.CodeError as error:
         return fail(str(error), 401 if not error.wait else 429, request=request, wait=error.wait)
-    if purpose == "signin":
-        user = _account(target)
-        if user is None:
-            return fail("That code is not right. Check it and try again.", 401, request=request)
-        return _signed_in(request, user, "code")
-    if _account(target) is not None:
+    if User.objects.filter(**{"email" if is_email(target) else "phone": target}).exists():
         return fail("This number or email already has a Lejja account. Sign in instead.", 409, request=request)
-    data = record.payload or {}
-    with transaction.atomic():
-        fields = {"email": target} if is_email(target) else {"phone": target}
-        user = User.objects.create_user(name=data.get("name", "")[:120], lang=lang(request), **fields)
-        shop = open_shop(user, data.get("shop_name", "")[:120], data.get("area", "")[:120], data.get("sells", "both"),
-                         phone=fields.get("phone", ""), email=fields.get("email", ""))
-    log(request._request, "created", f"Shop: {shop.name}", f"New shop {shop.number}, trial started", actor=user, shop=shop, platform=False)
+    from shopapp.views_auth import create_owner
+
+    user, made = create_owner(target, record, lang(request))
+    for shop in made:
+        log(request._request, "created", f"Shop: {shop.name}", f"New shop {shop.number}, trial started", actor=user, shop=shop, platform=False)
     return _signed_in(request, user, "new shop")
 
 
@@ -181,7 +242,7 @@ def me(request):
 @api_view(["POST"])
 @signed_in
 def shop_open(request):
-    """An owner opens another shop under the same account. It gets its own trial."""
+    """An owner opens another shop under the same account. The owner's one plan covers it."""
     name = text(request, "name", 120)
     if not name:
         return fail("Type the shop's name.", request=request)

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{% t 'Choose a shop' %} | Lejja{% endblock %}
+{% block body %}
+<div class="auth" style="grid-template-columns:1fr">
+  <section class="form"><div class="box rise">
+    <div class="spread" style="margin-bottom:22px"><a href="{% url 'website:home' %}" class="row" style="gap:8px">{% logo 34 %}<b>Lejja</b></a>{% include "partials/toggles.html" %}</div>
+    <div class="card glass">
+      <h2>{% t 'Choose a shop' %}</h2>
+      <p class="muted" style="margin:4px 0 16px">{% t 'You work in more than one shop. Pick where you are working now.' %}</p>
+      <div class="list scroll" style="max-height:420px">{% for m in places %}<form method="post" action="{% url 'shopapp:switch' %}" class="item">{% csrf_token %}<input type="hidden" name="shop" value="{{ m.shop_id }}">
+        <span class="grow"><b>{{ m.shop.name }}</b><br><span class="small muted">{{ m.shop.area|default:m.shop.number }}, {{ m.get_role_display|trw:request }}</span></span><button class="btn sm main">{% t 'Open' %}</button></form>{% endfor %}</div>
+      <form method="post" action="{% url 'shopapp:signout' %}" style="margin-top:14px">{% csrf_token %}<button class="btn ghost" style="width:100%">{% icon 'out' 16 %}{% t 'Sign out' %}</button></form>
+    </div>
+  </div></section>
+</div>
+{% endblock %}

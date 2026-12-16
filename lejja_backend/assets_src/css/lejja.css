@@ -251,6 +251,20 @@ main.page{flex:1;min-width:0;padding:26px 28px 40px}
 .quotebox .qgrid .field{margin:0 0 8px}
 .rollview{max-width:340px;margin:0 auto}
 .pickgroup{border:0;margin:0 0 14px;padding:0}
+.duo{display:grid;gap:3px}
+.duo i{display:block;height:7px;border-radius:4px;background:var(--pill);min-width:2px}
+.duo i.g{background:var(--green);opacity:.85}
+.cbars{display:flex;align-items:flex-end;gap:2px;height:140px;padding-top:6px;border-bottom:1px solid var(--line)}
+.cbars span{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0}
+.cbars i{display:block;width:100%;background:var(--pill);border-radius:3px 3px 0 0;min-height:2px}
+.hbar{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;margin-bottom:10px;font-size:13.5px}
+.hbar>div{grid-column:1/-1;height:7px;border-radius:4px;background:var(--soft)}
+.hbar>div i{display:block;height:7px;border-radius:4px;background:var(--pill)}
+.show-m{display:none}
+@media(max-width:760px){.show-m{display:inline}}
+.shoprow{border:1px solid var(--line);border-radius:14px;padding:10px 12px 2px;margin:0 0 12px}
+.shoprow .label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.shoprow .grid2 .field{margin-bottom:10px}
 .picktabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .picktabs button{border:0;background:var(--hl2);color:var(--muted);padding:7px 12px;border-radius:10px;font:600 12.5px/1.2 inherit;font-family:inherit;cursor:pointer;transition:background .3s ease,color .3s ease}
 .picktabs button.on{background:var(--pill);color:var(--pill-fg)}

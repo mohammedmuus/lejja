@@ -7,9 +7,12 @@ from django.utils import timezone
 
 
 class Subscription(models.Model):
-    """Every shop has one plan: a trial first, then TSh 15,000 a month."""
+    """
+    One plan per owner account, covering every shop the owner opens: a trial
+    first, then the monthly price. Staff work under their owner's plan.
+    """
 
-    shop = models.OneToOneField("shops.Shop", on_delete=models.CASCADE, related_name="subscription")
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscription")
     trial = models.BooleanField(default=True)
     ends_on = models.DateField()
     reminders = models.BooleanField(default=True)
@@ -17,7 +20,7 @@ class Subscription(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.shop} until {self.ends_on}"
+        return f"{self.owner} until {self.ends_on}"
 
     @property
     def status(self):
@@ -52,7 +55,10 @@ class PlanPayment(models.Model):
     """A payment for a Lejja plan. Mobile money payments are only marked paid after AzamPay confirms them."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    shop = models.ForeignKey("shops.Shop", null=True, blank=True, on_delete=models.SET_NULL, related_name="plan_payments")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="plan_payments",
+                              help_text="The account whose plan this pays for")
+    shop = models.ForeignKey("shops.Shop", null=True, blank=True, on_delete=models.SET_NULL, related_name="plan_payments",
+                             help_text="The shop the payment was made from")
     months = models.PositiveSmallIntegerField(default=1)
     amount = models.PositiveIntegerField()
     method = models.CharField(max_length=9, choices=METHODS, default="mpesa")

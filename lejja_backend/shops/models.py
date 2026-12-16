@@ -75,13 +75,30 @@ class Shop(models.Model):
 
 
 ROLES = [("owner", "Owner"), ("cashier", "Cashier"), ("clerk", "Wholesale clerk"), ("helper", "Helper")]
-RIGHTS = [
+# What the owner can switch on or off for each staff member. Menus first: a
+# menu that is off is hidden and its pages and app calls are refused on the server.
+MENUS = [
+    ("sell", "Sell"),
+    ("stock", "Stock"),
+    ("expenses", "Expenses"),
+    ("customers", "Customers and credit"),
+    ("invoices", "Invoices"),
+    ("profit", "Reports"),
+    ("estimates", "Estimates"),
+    ("close", "Close the day"),
+]
+ACTIONS = [
     ("credit", "Sell on credit"),
-    ("profit", "See profit and reports"),
     ("adjust", "Adjust stock"),
     ("prices", "Change prices"),
 ]
-ROLE_DEFAULTS = {"owner": [r for r, _ in RIGHTS], "cashier": [], "clerk": ["credit", "adjust"], "helper": []}
+RIGHTS = MENUS + ACTIONS
+ROLE_DEFAULTS = {
+    "owner": [r for r, _ in RIGHTS],
+    "cashier": ["sell", "invoices", "close"],
+    "clerk": ["sell", "stock", "customers", "invoices", "close", "credit", "adjust"],
+    "helper": ["sell", "stock"],
+}
 
 
 class Member(models.Model):
@@ -113,6 +130,13 @@ class Member(models.Model):
         if right == "void":
             return False
         return right in (self.rights or [])
+
+    @property
+    def allowed(self):
+        """Every right this person has, as the apps receive it."""
+        if self.is_owner:
+            return [r for r, _ in RIGHTS] + ["void"]
+        return [r for r, _ in RIGHTS if r in (self.rights or [])]
 
     def remove(self):
         self.active = False

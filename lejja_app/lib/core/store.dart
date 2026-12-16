@@ -22,6 +22,7 @@ class Store {
   static const _pinFails = 'unlock_pin_fails';
   static const _lang = 'lang';
   static const _theme = 'theme';
+  static const _known = 'known';
 
   Future<String?> refreshToken() => _read(_refresh);
 
@@ -60,6 +61,11 @@ class Store {
   Future<String?> theme() => _read(_theme);
 
   Future<void> setTheme(String value) => _box.write(key: _theme, value: value);
+
+  /// Someone signed in on this phone before, so the first screen shows Sign in rather than Open your shop.
+  Future<bool> known() async => await _read(_known) == '1';
+
+  Future<void> markKnown() => _box.write(key: _known, value: '1');
 
   Future<String?> shopId() => _read(_shop);
 

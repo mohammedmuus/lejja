@@ -30,11 +30,9 @@
   </fieldset>
 </form>
 <div>
-<section class="card glass rise d2">
-  <div class="card-head"><h2>{% t 'Staff' %}</h2>{% if member.is_owner %}<button class="btn sm main" data-open="staffdlg" data-id="" data-name="" data-contact="">{% icon 'plus' 15 %}{% t 'Add' %}</button>{% endif %}</div>
-  <div class="list scroll">{% for m in members %}<div class="item"><span class="avatar">{{ m.user.initials }}</span><span class="grow"><b>{{ m.user.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}{% if not m.active %}, {% t 'removed' %}{% endif %}, {{ m.user.contact }}</span></span>
-    {% if member.is_owner and not m.is_owner %}<button class="btn sm" data-open="staffdlg" data-id="{{ m.pk }}" data-name="{{ m.user.name }}" data-contact="{{ m.user.contact }}">{% t 'Change' %}</button>{% endif %}</div>{% endfor %}</div>
-</section>
+{% if member.is_owner %}<section class="card glass rise d2"><h2 style="margin-bottom:6px">{% t 'Staff' %}</h2>
+  <p class="muted small" style="margin-bottom:12px">{% t 'Add staff, pick their shops and the menus they may open, from your page for all shops.' %}</p>
+  <a class="btn" href="{% url 'shopapp:owner_staff' %}">{% icon 'people' 16 %}{% t 'Manage staff' %}</a></section>{% endif %}
 {% if my_shops.count > 1 %}<section class="card glass rise"><h2 style="margin-bottom:8px">{% t 'Your shops' %}</h2>
 <div class="list">{% for m in my_shops %}<form method="post" action="{% url 'shopapp:switch' %}" class="item">{% csrf_token %}<input type="hidden" name="shop" value="{{ m.shop_id }}"><span class="grow"><b>{{ m.shop.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}</span></span>{% if m.shop_id == shop.pk %}<span class="chip dark">{% t 'Open' %}</span>{% else %}<button class="btn sm">{% t 'Open' %}</button>{% endif %}</form>{% endfor %}</div></section>{% endif %}
 <section class="card glass rise"><h2 style="margin-bottom:8px">{% t 'Your account' %}</h2>
@@ -43,12 +41,4 @@
 <a class="btn ghost" href="{% url 'shopapp:account_delete' %}">{% t 'Delete my account' %}</a></div></section>
 </div>
 </div>
-{% if member.is_owner %}<dialog id="staffdlg"><form method="post" action="{% url 'shopapp:staff' %}" class="dlg">{% csrf_token %}<input type="hidden" name="id" data-fill="id">
-  <h2>{% t 'Staff member' %}</h2><p class="muted small" style="margin-bottom:12px">{% t 'They sign in with their phone number or email and a code. Voiding is for the owner only.' %}</p>
-  <label class="field"><span>{% t 'Name' %}</span><input name="name" data-fill="name" maxlength="120"></label>
-  <label class="field"><span>{% t 'Phone number or email' %}</span><input name="contact" data-fill="contact"></label>
-  <label class="field"><span>{% t 'Role' %}</span><select name="role">{% for v, l in roles %}<option value="{{ v }}">{{ l|trw:request }}</option>{% endfor %}</select></label>
-  <div class="label">{% t 'May also' %}</div>{% for v, l in rights %}<label class="check"><input type="checkbox" name="rights" value="{{ v }}"><span><b>{{ l|trw:request }}</b></span></label>{% endfor %}
-  <div class="spread" style="margin-top:12px"><button class="btn ghost" name="remove" value="1" style="color:var(--redtext)">{% t 'Remove' %}</button><span class="row"><button type="button" class="btn ghost" data-close>{% t 'Cancel' %}</button><button class="btn main">{% t 'Save' %}</button></span></div>
-</form></dialog>{% endif %}
 {% endblock %}

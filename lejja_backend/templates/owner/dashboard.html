@@ -1,0 +1,43 @@
+{% extends "owner/base.html" %}
+{% block page_title %}{% t 'All shops' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'All shops' %}</h1><p>{{ v.rows|length }} {% t 'shops' %}. {% day v.start '%d %b %Y' %} {% t 'to' %} {% day v.end '%d %b %Y' %}</p></div>
+  <a class="btn" href="{% url 'shopapp:owner_report' %}?span={{ span }}">{% icon 'download' %}{% t 'Download PDF' %}</a>
+  <a class="btn main" href="{% url 'shopapp:owner_shop_new' %}">{% icon 'plus' %}{% t 'Add a shop' %}</a></div>
+<div class="row rise d1" style="margin-bottom:14px"><div class="seg">{% for key, label in spans %}<a href="?span={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if span == key %}on{% endif %}">{{ label|trw:request }}</a>{% endfor %}</div></div>
+<div class="stats rise d2">
+  <div class="stat dark"><small>{% t 'Net profit' %}</small><strong>TSh {{ v.totals.net_profit|tsh }}</strong><em>{% t 'Gross profit' %} {{ v.totals.profit|tsh }}</em></div>
+  <div class="stat glass"><small>{% t 'Net sales' %}</small><strong>{{ v.totals.sales|tsh }}</strong><em>{{ v.totals.count }} {% t 'sales' %}</em></div>
+  <div class="stat glass"><small>{% t 'Expenses' %}</small><strong>{{ v.totals.expenses|tsh }}</strong><em>&nbsp;</em></div>
+  <div class="stat glass"><small>{% t 'Stock at cost' %}</small><strong>{{ v.totals.stock_value|tsh }}</strong><em>{{ v.totals.low }} {% t 'running low' %}</em></div>
+</div>
+<section class="card glass rise">
+  <div class="spread" style="margin-bottom:10px;gap:10px;flex-wrap:wrap"><h2>{% t 'Your shops' %}</h2>
+    <form class="row" style="gap:6px;flex:1 1 220px;max-width:340px;flex-wrap:nowrap" role="search"><input type="hidden" name="span" value="{{ span }}"><input type="search" class="input" style="flex:1;min-width:0" name="q" value="{{ q }}" placeholder="{% t 'Shop name, area or number' %}" aria-label="{% t 'Search' %}"><button class="btn sm">{% t 'Find' %}</button></form></div>
+  <div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Shop' %}</th><th class="hide-m" style="width:26%"></th><th class="num">{% t 'Net sales' %}</th><th class="num hide-m">{% t 'Gross profit' %}</th><th class="num hide-m">{% t 'Expenses' %}</th><th class="num hide-m">{% t 'Stock at cost' %}</th><th></th></tr></thead><tbody>
+  {% for r in page %}<tr><td><b>{{ r.shop.name }}</b><br><span class="small muted">{{ r.shop.area|default:r.shop.number }}{% if r.low %}, <span class="red">{{ r.low }} {% t 'running low' %}</span>{% endif %}</span></td>
+    <td class="hide-m"><div class="duo" title="{% t 'Net sales' %} / {% t 'Gross profit' %}"><i style="width:{{ r.bar }}%"></i><i class="g" style="width:{{ r.profit_bar }}%"></i></div></td>
+    <td class="num">{{ r.sales|tsh }}<br><span class="small muted show-m">{% t 'Profit' %} {{ r.profit|tsh }}</span></td><td class="num hide-m">{{ r.profit|tsh }}</td><td class="num hide-m">{{ r.expenses|tsh }}</td><td class="num hide-m">{{ r.stock_value|tsh }}</td>
+    <td class="num"><form method="post" action="{% url 'shopapp:switch' %}">{% csrf_token %}<input type="hidden" name="shop" value="{{ r.shop.pk }}"><button class="btn sm main">{% t 'Open' %}</button></form></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">{% if q %}{% t 'No shop matches.' %}{% else %}{% t 'No shops yet.' %}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% include "partials/pages.html" %}
+</section>
+<div class="cols" style="margin-top:14px">
+{% if v.trend %}<section class="card glass rise"><h2 style="margin-bottom:4px">{% t 'Net sales, all shops' %}</h2><p class="muted small" style="margin-bottom:12px">{% if v.trend.0.week %}{% t 'Week by week' %}{% else %}{% t 'Day by day' %}{% endif %}</p>
+  <div class="cbars" role="img" aria-label="{% t 'Net sales, all shops' %}">{% for t in v.trend %}<span title="{% day t.day '%d %b' %}: {{ t.net|tsh }}"><i style="height:{{ t.bar }}%"></i></span>{% endfor %}</div>
+  <div class="spread small muted" style="margin-top:6px"><span>{% day v.trend.0.day '%d %b' %}</span><span>{% day v.end '%d %b' %}</span></div></section>{% endif %}
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Expenses by category' %}</h2>
+  {% for e in v.expense_split %}<div class="hbar"><span class="grow">{{ e.name|trw:request }}</span><b>{{ e.amount|tsh }}</b><div><i style="width:{{ e.bar }}%"></i></div></div>
+  {% empty %}<div class="empty">{% t 'No expenses in this period.' %}</div>{% endfor %}</section>
+<section class="card glass rise"><h2 style="margin-bottom:10px">{% t 'Stock and money owed' %}</h2>
+  <div class="grid2"><div class="item"><span class="grow">{% t 'Products' %}</span><b>{{ v.totals.products }}</b></div><div class="item"><span class="grow">{% t 'Running low' %}</span><b>{{ v.totals.low }}</b></div>
+  <div class="item"><span class="grow">{% t 'Stock at cost' %}</span><b>{{ v.totals.stock_value|tsh }}</b></div><div class="item"><span class="grow">{% t 'Customers owe' %}</span><b>{{ v.totals.owed|tsh }}</b></div></div>
+  <h3 style="margin:16px 0 8px">{% t 'How customers paid' %}</h3>
+  <div class="grid2"><div class="item"><span class="grow">{% t 'Cash' %}</span><b>{{ v.totals.cash|tsh }}</b></div><div class="item"><span class="grow">M-Pesa</span><b>{{ v.totals.mpesa|tsh }}</b></div><div class="item"><span class="grow">{% t 'Bank' %}</span><b>{{ v.totals.bank|tsh }}</b></div><div class="item"><span class="grow">{% t 'On credit' %}</span><b>{{ v.totals.credit|tsh }}</b></div></div></section>
+<section class="card glass rise"><div class="spread" style="margin-bottom:8px"><h2>{% t 'Staff' %}</h2><a class="btn sm" href="{% url 'shopapp:owner_staff' %}">{% t 'Manage' %}</a></div>
+  <p class="muted small">{% t 'People working in your shops' %}: <b>{{ staff_count }}</b>. {% t 'Add staff, pick their shops and the menus they may open.' %}</p></section>
+</div>
+{% if working %}<section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:8px">{% t 'Shops you work in' %}</h2>
+<div class="list">{% for m in working %}<form method="post" action="{% url 'shopapp:switch' %}" class="item">{% csrf_token %}<input type="hidden" name="shop" value="{{ m.shop_id }}"><span class="grow"><b>{{ m.shop.name }}</b><br><span class="small muted">{{ m.get_role_display|trw:request }}</span></span><button class="btn sm">{% t 'Open' %}</button></form>{% endfor %}</div></section>{% endif %}
+{% endblock %}

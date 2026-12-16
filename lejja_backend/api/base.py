@@ -23,8 +23,10 @@ def ok(data=None, message="", code=status.HTTP_200_OK, request=None):
     return Response(body, status=code)
 
 
-def fail(message, code=status.HTTP_400_BAD_REQUEST, fields=None, request=None, wait=0):
+def fail(message, code=status.HTTP_400_BAD_REQUEST, fields=None, request=None, wait=0, reason=""):
     body = {"ok": False, "error": tr(message, lang(request)) if request is not None else message}
+    if reason:
+        body["reason"] = reason
     if fields:
         body["fields"] = fields
     if wait:

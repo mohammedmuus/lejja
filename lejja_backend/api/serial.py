@@ -54,7 +54,7 @@ def shop(s, m=None):
         "lang": s.lang, "setup_done": s.setup_done,
     }
     if m is not None:
-        data.update({"role": m.role, "rights": ["credit", "profit", "adjust", "prices", "void"] if m.is_owner else (m.rights or [])})
+        data.update({"role": m.role, "rights": m.allowed, "owner": m.is_owner})
     return data
 
 

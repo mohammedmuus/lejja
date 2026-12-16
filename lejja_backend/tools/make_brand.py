@@ -105,7 +105,7 @@ CARDS = {
     "lejja-site": ("Lejja", "Review and organise your business with certainty.", "Sales, stock, expenses and credit for retail and wholesale shops"),
     "lejja-shop": ("Lejja", "Sign in to your shop", "Record sales, stock and expenses on a phone or a computer"),
     "lejja-office": ("Lejja", "Lejja management", "For the Lejja team only"),
-    "lejja-app": ("Lejja", "The Lejja app for Android and iPhone", "Keeps working when the internet is off"),
+    "lejja-app": ("Lejja", "Download the Lejja app", "For Android and iPhone. Keeps working when the internet is off"),
 }
 
 

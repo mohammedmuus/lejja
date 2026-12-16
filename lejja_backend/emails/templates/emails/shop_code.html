@@ -2,13 +2,33 @@
 {% block body %}
 {% if lang == 'sw' %}
 <p style="margin:0 0 14px">Habari,</p>
+{% if purpose == 'invite' %}
+<p style="margin:0 0 18px">{{ owner }} amekuongeza kwenye {{ shops }} katika Lejja. Ingia kwa barua pepe hii na nenosiri la muda lililo hapa chini. Baada ya kuingia utaombwa kuchagua nenosiri lako. Linafanya kazi kwa saa {{ hours }}.</p>
+<p style="margin:0 0 6px;color:#646B7A;font-size:13px">Nenosiri la muda</p>
+{% elif purpose == 'reset' %}
+<p style="margin:0 0 18px">Tumia namba hii kuweka nenosiri lako la Lejja. Inafanya kazi kwa dakika {{ minutes }}.</p>
+{% elif purpose == 'signup' %}
+<p style="margin:0 0 18px">Tumia namba hii kufungua duka lako Lejja. Inafanya kazi kwa dakika {{ minutes }}.</p>
+{% else %}
 <p style="margin:0 0 18px">Tumia namba hii kuingia Lejja. Inafanya kazi kwa dakika {{ minutes }}.</p>
+{% endif %}
 <p style="margin:0 0 18px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0B1630">{{ code }}</p>
-<p style="margin:0;color:#646B7A;font-size:13px">Kama hukuomba namba hii, puuza barua hii. Usimpe mtu yeyote namba hii.</p>
+{% if purpose == 'invite' %}<p style="margin:0 0 18px"><a href="{{ link }}" style="display:inline-block;background:#0B1630;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Ingia Lejja</a></p>{% endif %}
+<p style="margin:0;color:#646B7A;font-size:13px">{% if purpose == 'invite' %}Kama humfahamu mtu huyu, puuza barua hii. Usimpe mtu yeyote nenosiri hili.{% else %}Kama hukuomba namba hii, puuza barua hii. Usimpe mtu yeyote namba hii.{% endif %}</p>
 {% else %}
 <p style="margin:0 0 14px">Hello,</p>
+{% if purpose == 'invite' %}
+<p style="margin:0 0 18px">{{ owner }} added you to {{ shops }} on Lejja. Sign in with this email and the temporary password below. After signing in you will be asked to choose your own password. It works for {{ hours }} hours.</p>
+<p style="margin:0 0 6px;color:#646B7A;font-size:13px">Temporary password</p>
+{% elif purpose == 'reset' %}
+<p style="margin:0 0 18px">Use this code to set your Lejja password. It works for {{ minutes }} minutes.</p>
+{% elif purpose == 'signup' %}
+<p style="margin:0 0 18px">Use this code to open your shop on Lejja. It works for {{ minutes }} minutes.</p>
+{% else %}
 <p style="margin:0 0 18px">Use this code to sign in to Lejja. It works for {{ minutes }} minutes.</p>
+{% endif %}
 <p style="margin:0 0 18px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0B1630">{{ code }}</p>
-<p style="margin:0;color:#646B7A;font-size:13px">If you did not ask for this code, ignore this email. Do not share the code with anyone.</p>
+{% if purpose == 'invite' %}<p style="margin:0 0 18px"><a href="{{ link }}" style="display:inline-block;background:#0B1630;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Sign in to Lejja</a></p>{% endif %}
+<p style="margin:0;color:#646B7A;font-size:13px">{% if purpose == 'invite' %}If you do not know this person, ignore this email. Do not share this password with anyone.{% else %}If you did not ask for this code, ignore this email. Do not share the code with anyone.{% endif %}</p>
 {% endif %}
 {% endblock %}

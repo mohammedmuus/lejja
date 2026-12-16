@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{% block page_title %}{% endblock %} | Lejja{% endblock %}
+{% block body %}
+<div class="shell drawer">
+<aside class="side glass rise" id="side" aria-label="{% t 'Main' %}">
+  <div class="brand">{% logo 36 %}<div><b>Lejja</b><small>{% t 'All your shops' %}</small></div>
+    <button type="button" class="fold" data-fold aria-label="{% t 'Close the menu' %}" title="{% t 'Close the menu' %}">{% icon 'fold' 16 %}</button></div>
+  <nav aria-label="{% t 'Main' %}">
+    {% for group in owner_nav %}<div class="group">{{ group.label }}</div>
+    {% for item in group.items %}<a href="{{ item.url }}" class="{% if item.on %}on{% endif %}" title="{{ item.label }}" style="--i:{{ item.n }}">{% icon item.icon %}<span class="txt">{{ item.label }}</span></a>{% endfor %}{% endfor %}
+  </nav>
+  <div class="foot">
+    {% if shop_plan.status == 'trial' or shop_plan.status == 'overdue' or shop_plan.read_only %}<a class="note {% if shop_plan.read_only %}red{% else %}amber{% endif %} txt" href="{% url 'shopapp:owner_plan' %}">{% if shop_plan.read_only %}{% t 'Plan ended. Read only.' %}{% elif shop_plan.status == 'trial' %}{% t 'Trial' %}: {{ shop_plan.days_left }} {% t 'days left' %}{% else %}{% t 'Plan ended. Pay to continue.' %}{% endif %}</a>{% endif %}
+    <div class="toggles">{% include "partials/toggles.html" %}</div>
+    <div class="who"><span class="avatar">{{ request.user.initials }}</span><div><b class="small">{{ request.user.name }}</b><small>{% t 'Owner' %}</small></div></div>
+    <form method="post" action="{% url 'shopapp:signout' %}">{% csrf_token %}<button class="btn sm ghost" style="width:100%" title="{% t 'Sign out' %}">{% icon 'out' 16 %}<span class="txt">{% t 'Sign out' %}</span></button></form>
+  </div>
+</aside>
+<div style="flex:1;min-width:0">
+  <header class="mtop"><button type="button" class="fold" data-fold aria-controls="side" aria-expanded="false" aria-label="{% t 'Open the menu' %}">{% icon 'fold' 17 %}</button>{% logo 32 %}<div><b>Lejja</b><small>{% t 'All your shops' %}</small></div></header>
+  <main class="page" id="main">
+    {% if shop_plan.read_only %}<div class="note red" style="margin-bottom:14px">{% t 'Your plan has ended, so the shop is read only. Pay for the plan to keep recording sales.' %} <a href="{% url 'shopapp:owner_plan' %}"><b>{% t 'Pay now' %}</b></a></div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</div>
+<div class="scrim" data-scrim></div>
+{% endblock %}

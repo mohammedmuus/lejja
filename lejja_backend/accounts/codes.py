@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from shops.phones import is_email, normalise
 
-from .models import CodePause, LoginCode
+from .models import CodePause, LoginCode, looks_like_code
 
 
 class CodeError(Exception):
@@ -39,7 +39,32 @@ def paused_for(target):
     return int((pause.paused_until - timezone.now()).total_seconds()) + 1 if pause else 0
 
 
-def send(target, purpose, user=None, payload=None, lang="sw"):
+def _sms(purpose, code, minutes, lang, extra):
+    sw = lang == "sw"
+    if purpose == "invite":
+        hours = extra.get("hours", 48)
+        return (f"{extra.get('owner', '')} amekuongeza kwenye {extra.get('shops', 'duka')} katika Lejja. Nenosiri lako la muda ni {code}. "
+                f"Ingia {extra.get('link', '')} kwa namba hii ya simu na nenosiri hilo, kisha uchague nenosiri lako. Linafanya kazi kwa saa {hours}." if sw else
+                f"{extra.get('owner', '')} added you to {extra.get('shops', 'a shop')} on Lejja. Your temporary password is {code}. "
+                f"Sign in at {extra.get('link', '')} with this number and that password, then choose your own. It works for {hours} hours.")
+    if purpose == "reset":
+        return (f"{code} ni namba ya kuweka nenosiri la Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
+                f"{code} is your code to set your Lejja password. It ends in {minutes} minutes. Do not share it with anyone.")
+    if purpose == "signup":
+        return (f"{code} ni namba ya kufungua duka lako Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
+                f"{code} is your code to open your shop on Lejja. It ends in {minutes} minutes. Do not share it with anyone.")
+    return (f"{code} ni namba yako ya kuingia Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote." if sw else
+            f"{code} is your Lejja code. It ends in {minutes} minutes. Do not share it with anyone.")
+
+
+def _subject(purpose, code, lang):
+    sw = lang == "sw"
+    if purpose == "invite":
+        return "Nenosiri lako la muda la Lejja" if sw else "Your temporary Lejja password"
+    return f"{code} ni namba yako ya Lejja" if sw else f"{code} is your Lejja code"
+
+
+def send(target, purpose, user=None, payload=None, lang="sw", extra=None):
     """Sends a new code, unless the target is paused or asked a moment ago."""
     from outbox.send import email, text
 
@@ -56,13 +81,11 @@ def send(target, purpose, user=None, payload=None, lang="sw"):
     channel = "email" if is_email(target) else "sms"
     record, code = LoginCode.issue(target, channel, purpose, user=user, payload=payload)
     minutes = config.code_minutes
+    extra = extra or {}
     if channel == "sms":
-        body = (f"{code} ni namba yako ya kuingia Lejja. Inaisha baada ya dakika {minutes}. Usimpe mtu yeyote."
-                if lang == "sw" else f"{code} is your Lejja code. It ends in {minutes} minutes. Do not share it with anyone.")
-        text(target, body, kind="code")
+        text(target, _sms(purpose, code, minutes, lang, extra), kind="code")
     else:
-        subject = f"{code} ni namba yako ya Lejja" if lang == "sw" else f"{code} is your Lejja code"
-        email(target, subject, "shop_code", {"code": code, "minutes": minutes, "lang": lang}, kind="code")
+        email(target, _subject(purpose, code, lang), "shop_code", {"code": code, "minutes": minutes, "lang": lang, "purpose": purpose, **extra}, kind="code")
     return record
 
 
@@ -74,7 +97,47 @@ def check(target, purpose, code):
         raise CodeError("Too many wrong codes. Wait a little, then ask for a new code.", wait)
     record = LoginCode.objects.filter(target=target, purpose=purpose, used_at__isnull=True).order_by("-created_at").first()
     code = (code or "").strip()
-    if record is not None and code.isdigit() and len(code) == 6 and record.verify(code):
+    return _verify(target, record, code, config)
+
+
+def pending_invite(target):
+    """An invitation that still works for this phone or email, if any."""
+    record = LoginCode.objects.filter(target=target, purpose="invite", used_at__isnull=True).order_by("-created_at").first()
+    return record if record is not None and record.is_valid() else None
+
+
+def check_set(target, code):
+    """
+    The code that lets a person set their password: the newest one that still
+    works, from an invitation or from asking for a code. Raises CodeError.
+    """
+    config = settings_()
+    wait = paused_for(target)
+    if wait:
+        raise CodeError("Too many wrong codes. Wait a little, then ask for a new code.", wait)
+    records = [r for r in LoginCode.objects.filter(target=target, purpose__in=("reset", "invite"), used_at__isnull=True).order_by("-created_at")[:3]
+               if r.is_valid()]
+    return _verify(target, records[0] if records else None, code, config)
+
+
+def peek_set(target, code):
+    """
+    The invitation or reset record when a temporary password typed at sign in
+    is right, without spending it, so the person can then choose their own
+    password. Wrong guesses count toward the same pause as wrong codes.
+    """
+    config = settings_()
+    wait = paused_for(target)
+    if wait:
+        raise CodeError("Too many wrong codes. Wait a little, then ask for a new code.", wait)
+    records = [r for r in LoginCode.objects.filter(target=target, purpose__in=("reset", "invite"), used_at__isnull=True).order_by("-created_at")[:3]
+               if r.is_valid()]
+    return _verify(target, records[0] if records else None, code, config, use=False)
+
+
+def _verify(target, record, code, config, use=True):
+    code = (code or "").strip()
+    if record is not None and looks_like_code(code) and record.verify(code, use=use):
         CodePause.objects.filter(target=target).delete()
         return record
     pause, _ = CodePause.objects.get_or_create(target=target)
