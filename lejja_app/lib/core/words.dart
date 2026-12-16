@@ -2380,4 +2380,7 @@ const Map<String, String> swDates = {
   "Wednesday": "Jumatano",
   "to": "hadi",
   "vs": "dhidi ya",
+  "Preparing the PDF": "Inaandaa PDF",
+  "The PDF needs internet. Try again when you are online.": "PDF inahitaji intaneti. Jaribu tena ukiwa mtandaoni.",
+  "This sale is still sending. Try again in a moment.": "Mauzo haya bado yanatumwa. Jaribu tena baada ya muda mfupi.",
 };

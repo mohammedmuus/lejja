@@ -36,3 +36,5 @@ lejja_app/ios/Flutter/Generated.xcconfig
 *.zip
 *.tar
 zia2vzLg
+
+_incoming/

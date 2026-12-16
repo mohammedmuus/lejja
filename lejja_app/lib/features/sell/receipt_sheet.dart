@@ -1,4 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/api.dart';
+import '../../core/books.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n.dart';
@@ -34,6 +38,8 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> sale) {
           },
         ),
         const SizedBox(height: 8),
+        _PdfButton(books: books, sale: sale),
+        const SizedBox(height: 8),
         if (books.isOwner && sale['voided'] != true && !books.readOnly)
           SoftButton(
             label: t('Void'),
@@ -48,4 +54,40 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> sale) {
       ])),
     ),
   );
+}
+
+/// Opens the receipt as a PDF, the same way as an invoice, for a shop with no Bluetooth printer.
+class _PdfButton extends StatefulWidget {
+  const _PdfButton({required this.books, required this.sale});
+
+  final Books books;
+  final Map<String, dynamic> sale;
+
+  @override
+  State<_PdfButton> createState() => _PdfButtonState();
+}
+
+class _PdfButtonState extends State<_PdfButton> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    setState(() => _busy = true);
+    try {
+      // A sale made a moment ago may still be on its way to the server, so send it first.
+      if (widget.sale['pending'] == true || widget.books.waiting > 0) await widget.books.sync();
+      final res = await widget.books.api.post('/reports/ticket/', body: {'kind': 'receipt', 'id': widget.sale['id']});
+      await launchUrl(Uri.parse('${res['url']}'), mode: LaunchMode.externalApplication);
+    } on ApiError catch (e) {
+      if (mounted) {
+        say(context, e.offline ? t('The PDF needs internet. Try again when you are online.') : (e.status == 404 ? t('This sale is still sending. Try again in a moment.') : e.message), error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftButton(label: _busy ? t('Preparing the PDF') : t('Download PDF'), icon: Icons.picture_as_pdf_outlined, onTap: _busy ? null : _open);
+  }
 }

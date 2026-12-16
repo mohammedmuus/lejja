@@ -2435,4 +2435,7 @@ SW.update({
     "Do not use your phone number as the password.": "Usitumie namba yako ya simu kama nenosiri.",
     "Type the shop's name.": SW.get("Type the shop's name.", "Andika jina la duka."),
     "Only a shop owner can do this.": "Mmiliki wa duka pekee anaweza kufanya hili.",
+    "Preparing the PDF": "Inaandaa PDF",
+    "The PDF needs internet. Try again when you are online.": "PDF inahitaji intaneti. Jaribu tena ukiwa mtandaoni.",
+    "This sale is still sending. Try again in a moment.": "Mauzo haya bado yanatumwa. Jaribu tena baada ya muda mfupi.",
 })
