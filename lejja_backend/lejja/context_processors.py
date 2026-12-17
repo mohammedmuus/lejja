@@ -6,6 +6,7 @@ from .i18n import tr
 
 # Words the page scripts show, sent once in the page's language.
 SCRIPT_WORDS = [
+    "Pages", "Back", "Next",
     "Could not save. Try again.", "Saved records sent to the server.", "No internet. Saved here and will send when online.",
     "Pick the customer for a sale on credit.", "Add at least one product.",
     "Listening. Say the product and the number.", "Heard", "No product matched what you said. Try again or tap the product.",

@@ -1,0 +1,1 @@
+{% if can_receipts and can_invoices %}<div class="seg papertabs" role="tablist"><a role="tab" class="{% if tab == 'receipts' %}on{% endif %}" href="{% url 'shopapp:papers' %}">{% t 'Receipts' %}</a><a role="tab" class="{% if tab == 'invoices' %}on{% endif %}" href="{% url 'shopapp:quotations' %}">{% t 'Invoices' %}</a></div>{% endif %}

@@ -3,6 +3,22 @@
 {% block content %}
 <div class="top rise"><div class="grow"><h1>{% t 'Close the day' %}</h1><p>{% day day '%A, %d %B %Y' %}. {% t 'Count the cash in the drawer. Lejja shows any difference.' %}</p></div>
 <form class="row" data-autosubmit><input type="date" class="input" name="day" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" style="width:auto"></form></div>
+{% if closed %}<section class="card glass closedone" aria-live="polite">
+  <div class="cd-check" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
+  <div class="cd-body">
+    <h2>{% t 'The day is closed.' %}</h2>
+    <div class="cd-figs">
+      <div style="--d:.15s"><small>{% t 'Expected cash' %}</small><b data-count="{{ closed.expected }}">{{ closed.expected|tsh }}</b></div>
+      <div style="--d:.3s"><small>{% t 'Counted cash' %}</small><b data-count="{{ closed.counted }}">{{ closed.counted|tsh }}</b></div>
+      <div style="--d:.45s"><small>{% t 'Difference' %}</small><b class="{% if closed.difference == 0 %}green{% elif closed.difference <= -2000 or closed.difference >= 2000 %}red{% endif %}">{% if closed.difference == 0 %}{% t 'Balanced' %}{% else %}{{ closed.difference|tsh }}{% endif %}</b></div>
+      <div style="--d:.6s" class="strong"><small>{% t 'Tomorrow the drawer starts with' %}</small><b data-count="{{ opening }}">{{ opening|tsh }}</b></div>
+      {% if put_away > 0 %}<div style="--d:.75s"><small>{% t 'Put away or take to the bank' %}</small><b class="green" data-count="{{ put_away }}">{{ put_away|tsh }}</b></div>{% endif %}
+    </div>
+    <h3 class="label" style="margin:14px 0 6px">{% t 'What happens next' %}</h3>
+    <ol class="cd-steps"><li style="--d:.9s">{% t 'Leave the starting cash in the drawer.' %}</li><li style="--d:1.05s">{% t 'Keep the rest safe or take it to the bank.' %}</li><li style="--d:1.2s">{% t 'Tomorrow open Sell and record the first sale.' %}</li></ol>
+    <div class="row" style="margin-top:12px"><a class="btn red cd-next" href="{% url 'shopapp:sell' %}">{% t 'Go to Sell' %}{% icon 'next' %}</a>{% if can_profit %}<a class="btn" href="{% url 'shopapp:reports' %}">{% t 'See it in Reports' %}</a>{% endif %}</div>
+  </div>
+</section>{% endif %}
 <div class="cols">
 <form method="post" class="card glass rise d1" id="closeday" data-expected="{{ figures.expected }}">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
   <h2 style="margin-bottom:8px">{% t 'Count the notes' %}</h2>

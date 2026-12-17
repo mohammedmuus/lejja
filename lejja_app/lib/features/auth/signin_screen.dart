@@ -254,7 +254,7 @@ class _SignInScreenState extends State<SignInScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t('Open your shop'), style: text.titleLarge),
       const SizedBox(height: 4),
-      Text('${t('Start with a trial. No card is needed.')} ${t('One plan covers all your shops.')}', style: text.bodySmall),
+      Text('${t('Start with a trial. No card is needed.')} ${t('Your plan covers your shops up to its limit.')}', style: text.bodySmall),
       const SizedBox(height: 14),
       Field(label: t('Your name'), controller: _name),
       for (var i = 0; i < _shops.length; i++) _shopRow(context, i),

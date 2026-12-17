@@ -57,14 +57,17 @@
     {% if can_customers %}<a href="{% url 'shopapp:customers' %}?show=owe">{% icon 'credit' 16 %}{% t 'Collect credit' %}</a>{% endif %}
   </nav>
 </div>
-<section class="card glass rise" style="margin-top:14px">
+<section class="card glass rise latest" style="margin-top:14px" data-list="4">
   <div class="card-head"><h2>{% t 'Latest sales' %}</h2><a class="btn sm" href="{% url 'shopapp:sales' %}">{% t 'All sales' %}</a></div>
+  {% if recent %}<div class="listtools"><label class="infind"><span class="sr">{% t 'Search sales' %}</span>{% icon 'search' %}<input class="input" data-list-find placeholder="{% t 'Search by number, item or customer' %}" autocomplete="off"></label>
+    <div class="chips"><button type="button" class="chip on dark" data-list-tag="all">{% t 'All' %}</button><button type="button" class="chip" data-list-tag="cash">{% t 'Cash' %}</button><button type="button" class="chip" data-list-tag="mpesa">M-Pesa</button><button type="button" class="chip" data-list-tag="bank">{% t 'Bank' %}</button>{% if can_credit %}<button type="button" class="chip" data-list-tag="credit">{% t 'Credit' %}</button>{% endif %}</div></div>{% endif %}
   <div class="tablewrap"><table class="t"><thead><tr><th>#</th><th class="hide-m">{% t 'Time' %}</th><th class="hide-m">{% t 'Items' %}</th><th>{% t 'Paid with' %}</th><th class="num">{% t 'Total' %}</th><th></th></tr></thead><tbody>
-  {% for s in recent %}<tr class="{% if s.voided_at %}void{% endif %}"><td><a class="link" href="{% url 'shopapp:receipt' s.pk %}">{{ s.number }}</a></td><td class="nowrap hide-m">{% day s.created_at '%H:%M' %}</td><td class="hide-m">{% for l in s.lines.all|slice:":3" %}{{ l.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+  {% for s in recent %}<tr class="{% if s.voided_at %}void{% endif %}" data-row data-tag="{{ s.method }}" data-text="{{ s.number }} {% for l in s.lines.all %}{{ l.name }} {% endfor %}{% if s.customer %}{{ s.customer.name }}{% endif %}"><td><a class="link" href="{% url 'shopapp:receipt' s.pk %}">{{ s.number }}</a></td><td class="nowrap hide-m">{% day s.created_at '%H:%M' %}</td><td class="hide-m">{% for l in s.lines.all|slice:":3" %}{{ l.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
     <td>{{ s.get_method_display|trw:request }}{% if s.customer %}, {{ s.customer.name }}{% endif %}</td><td class="num">{{ s.total|tsh }}</td>
-    <td class="num nowrap"><a class="btn sm hide-m" href="{% url 'shopapp:receipt' s.pk %}">{% icon 'print' 15 %}</a> <a class="btn sm{% if 'sell' in request.path %} hide-m{% endif %}" href="{% url 'shopapp:receipt_pdf' s.pk %}" title="{% t 'Download PDF' %}" aria-label="{% t 'Download PDF' %}">{% icon 'download' 15 %}</a>{% if member.is_owner and not s.voided_at %} <button class="btn sm" data-open="void" data-action="{% url 'shopapp:sale_void' s.pk %}" data-label="{% t 'Sale' %} {{ s.number }}, TSh {{ s.total|tsh }}">{% t 'Void' %}</button>{% endif %}</td></tr>
+    <td class="num nowrap"><a class="btn sm hide-m" href="{% url 'shopapp:receipt' s.pk %}">{% icon 'print' 15 %}</a> <a class="btn sm" href="{% url 'shopapp:receipt_pdf' s.pk %}" title="{% t 'Download PDF' %}" aria-label="{% t 'Download PDF' %}">{% icon 'download' 15 %}</a>{% if member.is_owner and not s.voided_at %} <button class="btn sm" data-open="void" data-action="{% url 'shopapp:sale_void' s.pk %}" data-label="{% t 'Sale' %} {{ s.number }}, TSh {{ s.total|tsh }}">{% t 'Void' %}</button>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="empty">{% t 'No sales yet today.' %}</td></tr>{% endfor %}
   </tbody></table></div>
+  {% if recent %}<p class="empty" data-list-none hidden>{% t 'Nothing matches the search.' %}</p>{% endif %}
 </section>
 <a href="#cartbox" class="mcart hide-d hidden" id="mcart"><span><b id="mcount">0</b> {% t 'items' %}</span><b>TSh <span id="mtotal">0</span></b><span class="chip dark">{% t 'This sale' %}</span></a>
 {% include "partials/void.html" %}

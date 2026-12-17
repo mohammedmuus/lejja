@@ -46,6 +46,12 @@ def person(user):
             "theme": user.theme or "light", "owner": owns(user)}
 
 
+def latest_release():
+    from siteconfig.releases import latest
+
+    return latest()
+
+
 @api_view(["GET"])
 @public
 def config(request):
@@ -56,7 +62,7 @@ def config(request):
         "price": platform.monthly_price, "trial_days": platform.trial_days, "code_minutes": platform.code_minutes, "resend_seconds": platform.resend_seconds,
         "play_link": site.play_link, "appstore_link": site.appstore_link, "apk_link": site.apk_link, "site_url": settings.SITE_URL,
         "terms_url": request.build_absolute_uri(reverse("website:terms")), "privacy_url": request.build_absolute_uri(reverse("website:privacy")),
-        "estimates": EstimateSettings.load().enabled,
+        "estimates": EstimateSettings.load().enabled, "latest_android": latest_release(),
     })
 
 
@@ -250,6 +256,11 @@ def shop_open(request):
         return fail("Type the shop's name.", request=request)
     if limited(request, "shop-open", 5, 3600):
         return fail("Too many attempts. Please wait a few minutes.", 429, request=request)
+    from billing.services import can_add_shop
+
+    allowed, why = can_add_shop(request.user)
+    if not allowed:
+        return fail(why, 402, request=request)
     sells = text(request, "sells", 9)
     shop = open_shop(request.user, name, text(request, "area", 120), sells if sells in ("retail", "wholesale", "both") else "both",
                      phone=request.user.phone or "", email=request.user.email or "")

@@ -1,16 +1,18 @@
 {% extends layout %}
 {% block page_title %}{% t 'Plan and payments' %}{% endblock %}
 {% block content %}
-<div class="top rise"><a class="btn icon" href="{% if layout == 'owner/base.html' %}{% url 'shopapp:owner' %}{% else %}{% url 'shopapp:settings' %}{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Plan and payments' %}</h1><p>{% t 'One price, everything included.' %}</p></div></div>
+<div class="top rise"><a class="btn icon" href="{% if layout == 'owner/base.html' %}{% url 'shopapp:owner' %}{% else %}{% url 'shopapp:settings' %}{% endif %}" aria-label="{% t 'Back' %}">{% icon 'back' %}</a><div class="grow"><h1>{% t 'Plan and payments' %}</h1><p>{% t 'Pick the plan for the number of shops you run. Every plan has everything.' %}</p></div></div>
 <div class="cols">
 <section class="card glass rise d1">
   <div class="spread"><h2>{% t 'Lejja plan' %}</h2><span class="chip {% if shop_plan.status == 'paid' %}green{% elif shop_plan.status == 'trial' %}amber{% else %}red{% endif %}">{{ shop_plan.status_label|trw:request }}</span></div>
-  <p style="margin:10px 0"><span style="font-size:34px;font-weight:800;color:var(--strong)">TSh {{ price|tsh }}</span> <span class="muted">{% t 'a month' %}</span></p>
+  <p style="margin:10px 0 2px"><b>{{ tier.name|trw:request }}</b><span class="muted small" style="margin-left:6px">{% if tier.shops %}{% t 'up to' %} {{ tier.shops }} {% t 'shops' %}{% else %}{% t 'any number of shops' %}{% endif %}, {% t 'you have' %} {{ shop_count }}</span></p>
+  <p style="margin:0 0 10px"><span style="font-size:34px;font-weight:800;color:var(--strong)">TSh {{ price|tsh }}</span><span class="muted" style="margin-left:6px">{% t 'a month' %}</span></p>
   <p class="muted">{% if shop_plan.days_left >= 0 %}{% t 'Runs until' %} <b>{% day shop_plan.ends_on '%d %B %Y' %}</b>, {{ shop_plan.days_left }} {% t 'days left' %}.{% else %}{% t 'Ended on' %} <b>{% day shop_plan.ends_on '%d %B %Y' %}</b>.{% endif %}</p>
-  <ul class="ticks"><li>{% t 'One plan covers all your shops' %}</li><li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Works without internet and backs up when online' %}</li></ul>
+  <ul class="ticks"><li>{% t 'One plan covers your shops up to its limit' %}</li><li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Works without internet and backs up when online' %}</li></ul>
 </section>
 {% if member.is_owner %}<form method="post" class="card glass rise d2">{% csrf_token %}
   <h2>{% t 'Pay with mobile money' %}</h2><p class="muted small" style="margin:2px 0 12px">{% t 'You get a prompt on your phone. Enter your PIN and the plan moves on by itself.' %}</p>
+  <label class="field"><span>{% t 'Plan' %}</span><select name="tier" id="paytier">{% for t in tiers %}{% if t.fits %}<option value="{{ t.key }}" data-price="{{ t.price }}" {% if t.on %}selected{% endif %}>{{ t.name|trw:request }}, TSh {{ t.price|tsh }} {% t 'a month' %}</option>{% endif %}{% endfor %}</select></label>
   <label class="field"><span>{% t 'Network' %}</span><select name="method">{% for v, l in methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
   <label class="field"><span>{% t 'Phone number' %}</span><input name="phone" inputmode="tel" required value="{{ request.user.phone_display }}"></label>
   <label class="field"><span>{% t 'Months' %}</span><select name="months">{% for n in months %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></label>
@@ -18,9 +20,15 @@
   <p class="muted small" style="margin-top:10px">{% t 'Paying by bank or at the office? Call or WhatsApp us and we add it to your plan.' %}{% if site.support_whatsapp %} {{ site.support_whatsapp }}{% endif %}</p>
 </form>{% endif %}
 </div>
+<section class="tiers rise" aria-label="{% t 'Plans' %}">{% for t in tiers %}
+  <div class="tier{% if t.on %} on{% endif %}{% if not t.fits %} off{% endif %}"><div class="spread"><b>{{ t.name|trw:request }}</b>{% if t.on %}<span class="chip dark">{% t 'Your plan' %}</span>{% endif %}</div>
+    <strong>TSh {{ t.price|tsh }}</strong><small class="muted">{% t 'a month' %}</small>
+    <p class="small">{% if t.shops %}{% t 'up to' %} {{ t.shops }} {% t 'shops' %}{% else %}{% t 'any number of shops' %}{% endif %}</p>
+    {% if not t.fits %}<p class="small muted">{% t 'You have more shops than this plan covers.' %}</p>{% endif %}
+  </div>{% endfor %}</section>
 <section class="card glass rise" style="margin-top:14px"><h2 style="margin-bottom:10px">{% t 'Payments' %}</h2>
-<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'Paid with' %}</th><th>{% t 'Months' %}</th><th class="num">{% t 'Amount' %}</th><th>{% t 'Status' %}</th></tr></thead><tbody>
-{% for p in page %}<tr><td class="nowrap">{% day p.created_at '%d %b %Y' %}</td><td>{{ p.get_method_display|trw:request }}</td><td>{{ p.months }}</td><td class="num">{{ p.amount|tsh }}</td><td><span class="chip {% if p.state == 'paid' %}green{% elif p.state == 'pending' %}amber{% else %}red{% endif %}">{{ p.get_state_display|trw:request }}</span></td></tr>
-{% empty %}<tr><td colspan="5" class="empty">{% t 'No payments yet.' %}</td></tr>{% endfor %}</tbody></table></div>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Date' %}</th><th>{% t 'Paid with' %}</th><th>{% t 'Plan' %}</th><th>{% t 'Months' %}</th><th class="num">{% t 'Amount' %}</th><th>{% t 'Status' %}</th></tr></thead><tbody>
+{% for p in page %}<tr><td class="nowrap">{% day p.created_at '%d %b %Y' %}</td><td>{{ p.get_method_display|trw:request }}</td><td>{{ p.get_tier_display|trw:request }}</td><td>{{ p.months }}</td><td class="num">{{ p.amount|tsh }}</td><td><span class="chip {% if p.state == 'paid' %}green{% elif p.state == 'pending' %}amber{% else %}red{% endif %}">{{ p.get_state_display|trw:request }}</span></td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% t 'No payments yet.' %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "partials/pages.html" %}</section>
 {% endblock %}

@@ -699,3 +699,120 @@ class _SparkPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SparkPainter old) => old.values != values || old.line != line;
 }
+
+/// Arrows under a list that is shown a few items at a time.
+class PageArrows extends StatelessWidget {
+  const PageArrows({super.key, required this.page, required this.pages, required this.onChanged});
+
+  final int page;
+  final int pages;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pages < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        IconButton(
+          tooltip: t('Back'),
+          visualDensity: VisualDensity.compact,
+          onPressed: page > 0 ? () => onChanged(page - 1) : null,
+          icon: const Icon(Icons.chevron_left_rounded, size: 22),
+        ),
+        Text('${page + 1} / $pages', style: Theme.of(context).textTheme.bodySmall),
+        IconButton(
+          tooltip: t('Next'),
+          visualDensity: VisualDensity.compact,
+          onPressed: page < pages - 1 ? () => onChanged(page + 1) : null,
+          icon: const Icon(Icons.chevron_right_rounded, size: 22),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A short list with its own search box and filter chips, shown [size] at a time so it never grows down the screen.
+class PagedList<T> extends StatefulWidget {
+  const PagedList({
+    super.key,
+    required this.items,
+    required this.itemBuilder,
+    required this.textOf,
+    this.size = 4,
+    this.tags = const {},
+    this.tagOf,
+    this.hint,
+    this.empty,
+  });
+
+  final List<T> items;
+  final Widget Function(T item) itemBuilder;
+  final String Function(T item) textOf;
+  final int size;
+  final Map<String, String> tags;
+  final String Function(T item)? tagOf;
+  final String? hint;
+  final String? empty;
+
+  @override
+  State<PagedList<T>> createState() => _PagedListState<T>();
+}
+
+class _PagedListState<T> extends State<PagedList<T>> {
+  final _find = TextEditingController();
+  String _tag = '';
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _find.text.trim().toLowerCase();
+    final hits = widget.items.where((i) {
+      if (_tag.isNotEmpty && widget.tagOf != null && widget.tagOf!(i) != _tag) return false;
+      return q.isEmpty || widget.textOf(i).toLowerCase().contains(q);
+    }).toList();
+    final pages = (hits.length / widget.size).ceil().clamp(1, 1 << 20);
+    final page = _page.clamp(0, pages - 1);
+    final shown = hits.skip(page * widget.size).take(widget.size);
+    final tools = widget.items.length > widget.size || q.isNotEmpty || _tag.isNotEmpty;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (tools) ...[
+        TextField(
+          controller: _find,
+          onChanged: (_) => setState(() => _page = 0),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: widget.hint ?? t('Search'),
+            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+          ),
+        ),
+        if (widget.tags.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            Chip2(t('All'), on: _tag.isEmpty, onTap: () => setState(() {
+              _tag = '';
+              _page = 0;
+            })),
+            for (final e in widget.tags.entries)
+              Chip2(e.value, on: _tag == e.key, onTap: () => setState(() {
+                _tag = e.key;
+                _page = 0;
+              })),
+          ]),
+        ],
+        const SizedBox(height: 6),
+      ],
+      if (hits.isEmpty)
+        Empty(widget.items.isEmpty ? (widget.empty ?? t('Nothing here yet.')) : t('Nothing matches the search.'))
+      else
+        for (final i in shown) widget.itemBuilder(i),
+      PageArrows(page: page, pages: pages, onChanged: (v) => setState(() => _page = v)),
+    ]);
+  }
+}

@@ -38,11 +38,18 @@ def _tab(request):
     return "signin" if request.COOKIES.get(KNOWN) or request.GET.get("next") or request.GET.get("out") else "signup"
 
 
+def _trial_shops():
+    """A new account starts on the trial with the Bronze number of shops."""
+    from siteconfig.models import PlatformSettings
+
+    return min(MAX_SHOPS, PlatformSettings.load().bronze_shops)
+
+
 def _shops_from(post):
     """The shops typed on the open-your-shop form: one row per shop, up to ten."""
     names, areas, sells = post.getlist("shop_name"), post.getlist("area"), post.getlist("sells_list") or post.getlist("sells")
     rows = []
-    for i, name in enumerate(names[:MAX_SHOPS]):
+    for i, name in enumerate(names[:_trial_shops()]):
         name = name.strip()[:120]
         if not name:
             continue
@@ -250,7 +257,7 @@ def create_owner(target, record, lang, theme="", password=""):
             user.set_password(password)
             user.save(update_fields=["password"])
         made = [open_shop(user, r.get("name", "")[:120], r.get("area", "")[:120], r.get("sells", "both"), phone=fields.get("phone", ""),
-                          email=fields.get("email", "")) for r in rows[:MAX_SHOPS] if r.get("name")]
+                          email=fields.get("email", "")) for r in rows[:_trial_shops()] if r.get("name")]
         LoginCode.objects.filter(pk=record.pk).update(payload={})
     return user, made
 

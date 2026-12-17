@@ -30,7 +30,6 @@ from sales import pdf as rolls
 from sales.models import Quotation, Sale
 from shops.models import Member
 from shops.phones import display as display_phone, is_email, normalise
-from siteconfig.models import PlatformSettings
 from stock.models import Delivery, Product, StockMove
 from support.models import Ticket, TicketMessage
 
@@ -126,7 +125,7 @@ def sell(request):
     customers = Customer.objects.filter(shop=shop, active=True) if (member.may("credit") or member.may("customers")) else Customer.objects.none()
     today = timezone.localdate()
     start = timezone.now() - timedelta(days=1)
-    recent = Sale.objects.filter(shop=shop, created_at__gte=start).select_related("by", "customer").prefetch_related("lines")[:12]
+    recent = Sale.objects.filter(shop=shop, created_at__gte=start).select_related("by", "customer").prefetch_related("lines")[:60]
     cards = figures.today_cards(shop)
     if request.GET.get("sold"):
         messages.success(request, f"{_t(request, 'Sale saved. Stock and profit updated.')} #{request.GET['sold'][:8]}")
@@ -170,6 +169,28 @@ def receipt_pdf(request, pk):
     return _pdf(rolls.sale_pdf(sale, request.lang), rolls.filename("receipt", sale.number), request.GET.get("view") == "1")
 
 
+def papers(request):
+    """Every receipt, found by number, item, customer or day; invoices sit on the next tab."""
+    member = request.member
+    if not member.may("sell"):
+        return redirect("shopapp:quotations")
+    qs = Sale.objects.filter(shop=request.shop).select_related("by", "customer")
+    day = parse_date(request.GET.get("day", ""))
+    if day:
+        a, b = bounds(day)
+        qs = qs.filter(created_at__gte=a, created_at__lt=b)
+    if request.GET.get("method") in dict(SALE_METHODS):
+        qs = qs.filter(method=request.GET["method"])
+    find = request.GET.get("q", "").strip()[:60]
+    if find:
+        match = Q(customer__name__icontains=find) | Q(lines__name__icontains=find)
+        if find.isdigit():
+            match |= Q(number=int(find))
+        qs = qs.filter(match).distinct()
+    return render(request, "shop/papers.html", {"page": paginate(request, qs, 20), "day": day, "find": find, "methods": SALE_METHODS,
+                                                "can_invoices": member.may("invoices"), "can_receipts": True})
+
+
 QUOTE_STATES = ("open", "sold", "cancelled")
 
 
@@ -181,7 +202,7 @@ def quotations(request):
     find = request.GET.get("q", "").strip()[:60]
     if find:
         qs = qs.filter(Q(customer_name__icontains=find) | Q(customer_phone__icontains=find) | Q(number__iexact=find if find.isdigit() else -1))
-    return render(request, "shop/quotations.html", {"page": paginate(request, qs, 20), "state": state, "find": find})
+    return render(request, "shop/quotations.html", {"page": paginate(request, qs, 20), "state": state, "find": find, "can_receipts": request.member.may("sell")})
 
 
 def quotation(request, pk):
@@ -216,7 +237,18 @@ def sales_list(request):
         qs = qs.filter(created_at__gte=a, created_at__lt=b)
     if request.GET.get("channel") in ("retail", "wholesale"):
         qs = qs.filter(channel=request.GET["channel"])
-    return render(request, "shop/sales.html", {"page": paginate(request, qs, 25), "day": day})
+    if request.GET.get("method") in ("cash", "mpesa", "bank", "credit"):
+        qs = qs.filter(method=request.GET["method"])
+    find = request.GET.get("q", "").strip()[:60]
+    if find:
+        match = Q(customer__name__icontains=find) | Q(lines__name__icontains=find)
+        if find.isdigit():
+            match |= Q(number=int(find))
+        qs = qs.filter(match).distinct()
+    return render(request, "shop/sales.html", {"page": paginate(request, qs, 25), "day": day, "find": find, "methods": SALE_METHODS})
+
+
+SALE_METHODS = (("cash", "Cash"), ("mpesa", "M-Pesa"), ("bank", "Bank"), ("credit", "Credit"))
 
 
 # Expenses
@@ -257,7 +289,7 @@ def expenses(request):
         row["pct"] = round(row["s"] * 100 / top) if top else 0
     return render(request, "shop/expenses.html", {
         "month_split": month_split, "month_entries": month_entries, "month_start": month_start,
-        "categories": categories, "saved": SavedExpense.objects.filter(shop=shop).select_related("category"), "page": paginate(request, qs),
+        "categories": categories, "saved": SavedExpense.objects.filter(shop=shop).select_related("category"), "recorded": qs[:200],
         "paid_from": PAID_FROM, "total_today": total_today, "total_month": total_month,
     })
 
@@ -526,10 +558,13 @@ def close(request):
         ok, extra = run(request, "day_close", {"day": day.isoformat(), "notes": notes, "coins": request.POST.get("coins", "0"),
                                                "mpesa_statement": request.POST.get("mpesa_statement", "").replace(",", ""),
                                                "note": request.POST.get("note", "")}, "The day is closed.")
-        return redirect(f"{request.path}?day={day.isoformat()}")
+        return redirect(f"{request.path}?day={day.isoformat()}{'&closed=1' if ok else ''}")
     done = DayClose.objects.filter(shop=shop, day=day).select_related("by").first()
     history = DayClose.objects.filter(shop=shop).select_related("by")
-    return render(request, "shop/close.html", {"day": day, "figures": expected(shop, day), "done": done, "notes": NOTES,
+    closed = done if (done and request.GET.get("closed") == "1") else None
+    return render(request, "shop/close.html", {"day": day, "figures": expected(shop, day), "done": done, "notes": NOTES, "closed": closed,
+                                               "put_away": (closed.counted - shop.opening_cash) if closed else 0, "opening": shop.opening_cash,
+                                               "can_profit": request.member.may("profit"),
                                                "page": paginate(request, history, 10), "today": timezone.localdate()})
 
 
@@ -827,7 +862,8 @@ def products_upload(request):
 
 def plan(request, layout="shop/base.html", extra=None):
     shop = request.shop
-    price = PlatformSettings.load().monthly_price
+    current = billing.plan_of(shop)
+    price = billing.price_of(current)
     if request.method == "POST":
         if not request.member.is_owner:
             return render(request, "shop/denied.html", status=403)
@@ -839,14 +875,17 @@ def plan(request, layout="shop/base.html", extra=None):
         except ValueError:
             months = 1
         try:
-            payment = billing.start_mobile(shop, request.POST.get("phone", ""), request.POST.get("method", ""), months)
+            payment = billing.start_mobile(shop, request.POST.get("phone", ""), request.POST.get("method", ""), months, request.POST.get("tier") or None)
             log(request, "payment", f"Plan payment {payment.external_id}", f"TSh {payment.amount:,} started", shop=shop, platform=False)
             messages.success(request, _t(request, "Check your phone and enter your PIN to pay."))
         except billing.BillingError as error:
             messages.error(request, _t(request, str(error)))
         return redirect(request.path)
     payments = PlanPayment.objects.filter(owner_id=shop.owner_id)
+    shops = shop.owner.owned_shops.exclude(state="closing").count()
+    tiers = [{**t, "fits": t["shops"] is None or shops <= t["shops"], "on": t["key"] == current.tier} for t in billing.tiers()]
     return render(request, "shop/plan.html", {"layout": layout, **(extra or {}), "price": price, "page": paginate(request, payments, 10),
+                                              "tiers": tiers, "tier": billing.tier(current.tier), "shop_count": shops,
                                               "methods": [m for m in PAY_METHODS if m[0] in ("mpesa", "tigo", "airtel", "halopesa")], "months": [1, 2, 3, 6, 12]})
 
 

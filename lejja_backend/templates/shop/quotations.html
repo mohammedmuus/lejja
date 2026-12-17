@@ -1,8 +1,9 @@
 {% extends "shop/base.html" %}
-{% block page_title %}{% t 'Invoices' %}{% endblock %}
+{% block page_title %}{% t 'Receipts and invoices' %}{% endblock %}
 {% block content %}
-<div class="top rise"><div class="grow"><h1>{% t 'Invoices' %}</h1><p>{% t 'Prices written for customers who have not paid yet. Open one to download it or record the sale.' %}</p></div>
+<div class="top rise"><div class="grow"><h1>{% if can_receipts %}{% t 'Receipts and invoices' %}{% else %}{% t 'Invoices' %}{% endif %}</h1><p>{% t 'Prices written for customers who have not paid yet. Open one to download it or record the sale.' %}</p></div>
   <a class="btn main" href="{% url 'shopapp:sell' %}">{% icon 'plus' %}{% t 'New invoice' %}</a></div>
+{% include "partials/papers_tabs.html" with tab="invoices" can_invoices=True %}
 <section class="card glass rise">
   <form class="row" style="margin-bottom:12px" data-autosubmit>
     <div class="seg"><a class="{% if state == 'open' %}on{% endif %}" href="?state=open">{% t 'Open' %}</a><a class="{% if state == 'sold' %}on{% endif %}" href="?state=sold">{% t 'Sold' %}</a><a class="{% if state == 'cancelled' %}on{% endif %}" href="?state=cancelled">{% t 'Cancelled' %}</a><a class="{% if state == 'all' %}on{% endif %}" href="?state=all">{% t 'All' %}</a></div>

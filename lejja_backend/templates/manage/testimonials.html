@@ -1,0 +1,14 @@
+{% extends "manage/base.html" %}
+{% block page_title %}{% t 'Testimonials' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Testimonials' %}</h1><p>{% t 'Sent from the website. Each one shows on the website only after you make it active.' %}</p></div></div>
+<section class="card glass rise">
+<form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Name, shop, area or words' %}" style="flex:1;min-width:180px"><input type="hidden" name="show" value="{{ show }}">
+<div class="seg"><a href="?show=waiting&q={{ q|urlencode }}" class="{% if show == 'waiting' %}on{% endif %}">{% t 'Waiting' %}{% if waiting %} ({{ waiting }}){% endif %}</a><a href="?show=shown&q={{ q|urlencode }}" class="{% if show == 'shown' %}on{% endif %}">{% t 'Shown' %}</a><a href="?show=all&q={{ q|urlencode }}" class="{% if show == 'all' %}on{% endif %}">{% t 'All' %}</a></div></form>
+<div class="list">{% for w in page %}<div class="item" style="align-items:flex-start;gap:12px"><div class="grow"><p style="margin:0 0 6px">{{ w.message }}</p><span class="small muted"><b>{{ w.name }}</b>{% if w.shop %}, {{ w.shop }}{% endif %}{% if w.area %}, {{ w.area }}{% endif %}. {% day w.created_at '%d %b %Y' %}</span></div>
+  <div class="row" style="gap:6px;flex-wrap:nowrap">{% if w.active %}<span class="chip green">{% t 'Shown' %}</span>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ w.pk }}">{% if w.active %}<button class="btn sm" name="action" value="hide">{% t 'Hide' %}</button>{% else %}<button class="btn sm main" name="action" value="show">{% t 'Make active' %}</button>{% endif %}</form>
+  <form method="post" data-confirm="{% t 'Delete this for good?' %}">{% csrf_token %}<input type="hidden" name="item" value="{{ w.pk }}"><button class="btn sm ghost" name="action" value="delete">{% t 'Delete' %}</button></form></div></div>
+{% empty %}<div class="empty">{% t 'Nothing here.' %}</div>{% endfor %}</div>
+{% include "partials/pages.html" %}</section>
+{% endblock %}

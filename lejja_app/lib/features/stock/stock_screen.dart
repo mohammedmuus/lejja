@@ -20,7 +20,7 @@ class StockScreen extends StatefulWidget {
 class _StockScreenState extends State<StockScreen> {
   final _search = TextEditingController();
   String _show = 'all';
-  int _shown = 30;
+  int _page = 0;
 
   @override
   void dispose() {
@@ -67,17 +67,23 @@ class _StockScreenState extends State<StockScreen> {
         const SizedBox(height: 12),
         StatGrid(children: [
           Stat(label: t('Stock at cost'), value: 'TSh ${money(value)}', dark: true),
-          Stat(label: t('Running low'), value: '${low.length}', valueColor: low.isEmpty ? null : p.redText, onTap: () => setState(() => _show = 'low')),
+          Stat(label: t('Running low'), value: '${low.length}', valueColor: low.isEmpty ? null : p.redText, onTap: () => setState(() {
+            _show = 'low';
+            _page = 0;
+          })),
         ]),
         TextField(
           controller: _search,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _page = 0),
           decoration: InputDecoration(hintText: t('Find product'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
         ),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: Seg<String>(items: {'all': t('All'), 'low': t('Low'), 'hidden': t('Hidden')}, value: _show, onChanged: (v) => setState(() => _show = v)),
+          child: Seg<String>(items: {'all': t('All'), 'low': t('Low'), 'hidden': t('Hidden')}, value: _show, onChanged: (v) => setState(() {
+            _show = v;
+            _page = 0;
+          })),
         ),
         const SizedBox(height: 10),
         Section(
@@ -85,14 +91,14 @@ class _StockScreenState extends State<StockScreen> {
           child: rows.isEmpty
               ? Empty(t('No products here.'))
               : Column(children: [
-                  for (final x in rows.take(_shown))
+                  for (final x in rows.skip(_page.clamp(0, ((rows.length - 1) ~/ 10).clamp(0, 1 << 20)) * 10).take(10))
                     Line(
                       title: '${x['name']}',
                       subtitle: x['kind'] == 'pack' ? '${x['pack_name']} ${t('of')} ${qty(toNum(x['pack_size']))} ${x['unit_name']}' : '${x['unit_name']}',
                       trailing: Books.isLow(x) ? Chip2(Books.stockLabel(x), tone: Tone.red) : Text(Books.stockLabel(x), style: TextStyle(color: p.strong, fontWeight: FontWeight.w600)),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StockCard(productId: '${x['id']}'))),
                     ),
-                  if (rows.length > _shown) TextButton(onPressed: () => setState(() => _shown += 30), child: Text(t('Show more'))),
+                  PageArrows(page: _page.clamp(0, ((rows.length - 1) ~/ 10).clamp(0, 1 << 20)), pages: (rows.length / 10).ceil(), onChanged: (v) => setState(() => _page = v)),
                 ]),
         ),
       ],

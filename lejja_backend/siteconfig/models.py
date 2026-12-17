@@ -96,7 +96,11 @@ class PlatformSettings(Singleton):
 
     CACHE_KEY = "siteconfig:platform"
 
-    monthly_price = models.PositiveIntegerField(default=15000, verbose_name="Monthly price (TSh)")
+    monthly_price = models.PositiveIntegerField(default=15000, verbose_name="Bronze price a month (TSh)")
+    silver_price = models.PositiveIntegerField(default=30000, verbose_name="Silver price a month (TSh)")
+    gold_price = models.PositiveIntegerField(default=50000, verbose_name="Gold price a month (TSh)")
+    bronze_shops = models.PositiveSmallIntegerField(default=3, validators=[MinValueValidator(1), MaxValueValidator(100)], verbose_name="Shops on Bronze")
+    silver_shops = models.PositiveSmallIntegerField(default=7, validators=[MinValueValidator(1), MaxValueValidator(500)], verbose_name="Shops on Silver")
     trial_days = models.PositiveSmallIntegerField(default=14, validators=[MaxValueValidator(90)])
     grace_days = models.PositiveSmallIntegerField(default=7, validators=[MaxValueValidator(30)], verbose_name="Grace after the end date (days)")
     reminder_days = models.PositiveSmallIntegerField(default=3, validators=[MinValueValidator(1), MaxValueValidator(14)], verbose_name="Plan reminder, days before the end")
@@ -136,6 +140,11 @@ class AppControl(Singleton):
     min_android = models.CharField(max_length=12, default="1.0.0", validators=[VERSION], verbose_name="Lowest Android version allowed")
     min_ios = models.CharField(max_length=12, default="1.0.0", validators=[VERSION], verbose_name="Lowest iOS version allowed")
     banner = models.CharField(max_length=160, blank=True, verbose_name="Banner shown at the top of the apps")
+    github_repo = models.CharField(max_length=100, blank=True, validators=[RegexValidator(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", "Write it as owner/repository.")],
+                                   verbose_name="GitHub repository for app releases", help_text="For example mohammedmuus/lejja. The newest release with an APK is offered to the apps.")
+    latest_android = models.CharField(max_length=12, blank=True, validators=[VERSION], verbose_name="Newest Android version",
+                                      help_text="Leave empty to read it from the GitHub release.")
+    latest_apk_url = models.URLField(blank=True, verbose_name="Newest APK link", help_text="Leave empty to use the APK on the GitHub release.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -267,6 +276,25 @@ class ContactMessage(models.Model):
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
     handled_at = models.DateTimeField(null=True, blank=True)
     handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name}: {self.message[:40]}"
+
+
+class Testimonial(models.Model):
+    """What a shop owner says about Lejja, sent from the website. Hidden until an admin makes it active."""
+
+    name = models.CharField(max_length=80)
+    shop = models.CharField(max_length=120, blank=True)
+    area = models.CharField(max_length=80, blank=True)
+    message = models.TextField(max_length=400)
+    active = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         ordering = ["-created_at"]

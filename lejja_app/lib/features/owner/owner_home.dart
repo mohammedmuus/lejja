@@ -186,7 +186,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                     child: Row(children: [
                       Icon(Icons.workspace_premium_outlined, size: 18, color: p.strong),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${plan['trial'] == true ? t('Trial') : t('Plan')}: ${plan['days_left'] ?? 0} ${t('days left')}. ${t('One plan covers all your shops.')}', style: text.bodySmall)),
+                      Expanded(child: Text('${plan['trial'] == true ? t('Trial') : t('Plan')}: ${plan['days_left'] ?? 0} ${t('days left')}. ${t('Your plan covers your shops up to its limit.')}', style: text.bodySmall)),
                     ]),
                   ),
                 ),
@@ -282,7 +282,7 @@ class _AddShopScreenState extends State<AddShopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SubPage(title: t('Add a shop'), subtitle: t('One plan covers all your shops.'), children: [
+    return SubPage(title: t('Add a shop'), subtitle: t('Your plan covers your shops up to its limit.'), children: [
       Glass(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Field(label: t('Shop name'), controller: _name),

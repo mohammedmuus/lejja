@@ -5,7 +5,7 @@ from lejja.i18n import tr
 SIDE = [
     ("Selling", [("sell", "Sell", "shopapp:sell", "sell"), ("stock", "Stock", "shopapp:stock", "stock")]),
     ("Money", [("expense", "Expenses", "shopapp:expenses", "expenses"), ("credit", "Customers and credit", "shopapp:customers", "customers")]),
-    ("Reports", [("reports", "Reports", "shopapp:reports", "profit"), ("quote", "Invoices", "shopapp:quotations", "invoices"),
+    ("Reports", [("reports", "Reports", "shopapp:reports", "profit"), ("quote", "Receipts and invoices", "shopapp:papers", "papers"),
                  ("trend", "Estimates", "shopapp:estimates", "estimates"),
                  ("close", "Close the day", "shopapp:close", "close")]),
     ("Configuration", [("settings", "Settings", "shopapp:settings", None)]),
@@ -18,7 +18,7 @@ OWNER_SIDE = [
 ]
 OWNER_AREAS = {"home": ("/app/owner/$",), "people": ("/app/owner/staff",), "plus": ("/app/owner/shops/new",), "plan": ("/app/owner/plan",)}
 AREAS = {"sell": ("/app/sell", "/app/receipt"), "expense": ("/app/expenses",), "stock": ("/app/stock", "/app/products"),
-         "credit": ("/app/customers",), "reports": ("/app/reports",), "quote": ("/app/invoices",), "trend": ("/app/estimates",), "close": ("/app/close",),
+         "credit": ("/app/customers",), "reports": ("/app/reports",), "quote": ("/app/invoices", "/app/receipt/all"), "trend": ("/app/estimates",), "close": ("/app/close",),
          "settings": ("/app/settings", "/app/plan", "/app/help", "/app/staff", "/app/welcome")}
 
 
@@ -53,6 +53,8 @@ def shop(request):
     def allowed(right):
         if right == "estimates":
             return estimates_on
+        if right == "papers":
+            return member.may("sell") or member.may("invoices")
         return right is None or member.may(right)
 
     side, n = [], 0

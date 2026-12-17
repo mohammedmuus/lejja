@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from audit.utils import log
+from billing import services as billing
 from lejja.i18n import tr
 from lejja.ratelimit import over_limit
 from reports import pdf
@@ -66,6 +67,9 @@ def owner_shop_new(request):
             messages.error(request, _t(request, "Type the shop's name."))
         elif over_limit(f"shop-open:{request.user.pk}", 5, 3600):
             messages.error(request, _t(request, "Too many attempts. Please wait a few minutes."))
+        elif not billing.can_add_shop(request.user)[0]:
+            messages.error(request, _t(request, billing.can_add_shop(request.user)[1]))
+            return redirect("shopapp:owner_plan")
         else:
             shop = open_shop(request.user, name, request.POST.get("area", "").strip()[:120], sells if sells in ("retail", "wholesale", "both") else "both",
                              phone=request.user.phone or "", email=request.user.email or "")

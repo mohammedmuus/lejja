@@ -19,7 +19,7 @@ class CreditScreen extends StatefulWidget {
 class _CreditScreenState extends State<CreditScreen> {
   final _search = TextEditingController();
   String _show = 'all';
-  int _shown = 30;
+  int _page = 0;
 
   @override
   void dispose() {
@@ -58,19 +58,25 @@ class _CreditScreenState extends State<CreditScreen> {
             label: t('Over 30 days'),
             value: money(books.customers.where((c) => toInt(c['owed']) > 0 && toInt(c['owed_days']) > 30).fold<int>(0, (a, c) => a + toInt(c['owed']))),
             valueColor: overdue > 0 ? p.redText : null,
-            onTap: () => setState(() => _show = 'overdue'),
+            onTap: () => setState(() {
+              _show = 'overdue';
+              _page = 0;
+            }),
           ),
           Stat(label: t('Customers with a balance'), value: '${books.customers.where((c) => toInt(c['owed']) > 0).length}'),
         ]),
         TextField(
           controller: _search,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _page = 0),
           decoration: InputDecoration(hintText: t('Search by name or phone'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
         ),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: Seg<String>(items: {'all': t('All'), 'overdue': t('Overdue'), 'paid': t('Paid up')}, value: _show, onChanged: (v) => setState(() => _show = v)),
+          child: Seg<String>(items: {'all': t('All'), 'overdue': t('Overdue'), 'paid': t('Paid up')}, value: _show, onChanged: (v) => setState(() {
+            _show = v;
+            _page = 0;
+          })),
         ),
         const SizedBox(height: 10),
         Section(
@@ -78,7 +84,7 @@ class _CreditScreenState extends State<CreditScreen> {
           child: rows.isEmpty
               ? Empty(t('No customers here.'))
               : Column(children: [
-                  for (final c in rows.take(_shown))
+                  for (final c in rows.skip(_page.clamp(0, ((rows.length - 1) ~/ 10).clamp(0, 1 << 20)) * 10).take(10))
                     Line(
                       lead: Avatar(initials('${c['name']}')),
                       title: '${c['name']}',
@@ -91,7 +97,7 @@ class _CreditScreenState extends State<CreditScreen> {
                           : Text(money(c['owed']), style: TextStyle(fontWeight: FontWeight.w700, color: p.strong)),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Statement(customerId: '${c['id']}'))),
                     ),
-                  if (rows.length > _shown) TextButton(onPressed: () => setState(() => _shown += 30), child: Text(t('Show more'))),
+                  PageArrows(page: _page.clamp(0, ((rows.length - 1) ~/ 10).clamp(0, 1 << 20)), pages: (rows.length / 10).ceil(), onChanged: (v) => setState(() => _page = v)),
                 ]),
         ),
       ],

@@ -13,15 +13,32 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from audit.utils import client_ip, log
+from billing.services import tiers
 from lejja.i18n import tr
 from lejja.ratelimit import over_limit
 from reports.charts import spark
 from siteconfig import policies
-from siteconfig.models import ContactMessage, PlatformSettings, SiteSettings
+from siteconfig.models import ContactMessage, PlatformSettings, SiteSettings, Testimonial
 
-from .forms import ContactForm, contact_stamp
+from .forms import ContactForm, TestimonialForm, contact_stamp
 
 logger = logging.getLogger(__name__)
+
+
+def testimonial(request):
+    """The page where a shop owner writes a few words about Lejja. Saved hidden until an admin makes it active."""
+    form = TestimonialForm()
+    if request.method == "POST":
+        form = TestimonialForm(request.POST)
+        if over_limit(f"testimonial:{client_ip(request)}", 3, 3600):
+            messages.error(request, tr("Too many messages. Please wait a little.", request.lang))
+        elif form.is_valid():
+            d = form.cleaned_data
+            Testimonial.objects.create(name=d["name"], shop=d["shop"], area=d["area"], message=d["message"])
+            return redirect(f"{reverse('website:testimonial')}?sent=1")
+        else:
+            messages.error(request, tr("Please check the details and try again.", request.lang))
+    return render(request, "site/testimonial.html", {"form": form, "stamp": contact_stamp(), "sent": request.GET.get("sent") == "1"})
 
 
 def home(request):
@@ -38,7 +55,8 @@ def home(request):
         else:
             messages.error(request, tr("Please check the details and try again.", request.lang))
     sent = request.GET.get("sent") == "1"
-    return render(request, "site/home.html", {"form": form, "stamp": contact_stamp(), "sent": sent, "price": PlatformSettings.load().monthly_price,
+    wall = list(Testimonial.objects.filter(active=True).order_by("-approved_at", "-created_at")[:18])
+    return render(request, "site/home.html", {"form": form, "stamp": contact_stamp(), "sent": sent, "tiers": tiers(), "wall": wall,
                                               "hero_spark": spark([0, 64, 150, 310, 420, 610, 770, 905, 1010, 1180, 1300, 1420, 1486],
                                                                   ["06:00", "09:00", "13:00", "18:00"], tr("Sales today", request.lang)),
                                               "trial_days": PlatformSettings.load().trial_days})

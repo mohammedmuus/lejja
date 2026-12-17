@@ -1,0 +1,15 @@
+{% extends "site/base.html" %}
+{% block title %}{% t 'Tell us about your shop' %} | Lejja{% endblock %}
+{% block content %}<div class="wrap" style="max-width:640px;padding:40px 0">
+<form method="post" class="card glass rise">{% csrf_token %}
+  <h1 style="margin-bottom:6px">{% t 'Tell us about your shop' %}</h1>
+  <p class="muted" style="margin:0 0 16px">{% t 'A few words on how Lejja works for you. We read each one before it shows on the website.' %}</p>
+  {% if sent %}<div class="note" style="margin-bottom:12px"><b>{% t 'Thank you. Your words are with us.' %}</b></div>{% endif %}
+  {% if form.non_field_errors %}<div class="errors">{% for e in form.non_field_errors %}{{ e|trw:request }} {% endfor %}</div>{% endif %}
+  <input type="hidden" name="stamp" value="{{ stamp }}"><label class="sr" aria-hidden="true">Nickname<input name="nickname" tabindex="-1" autocomplete="off"></label>
+  <div class="grid2"><label class="field"><span>{% t 'Your name' %}</span><input name="name" maxlength="80" required value="{{ form.name.value|default:'' }}"></label>
+  <label class="field"><span>{% t 'Shop name' %}</span><input name="shop" maxlength="120" value="{{ form.shop.value|default:'' }}"></label></div>
+  <label class="field"><span>{% t 'Area' %}</span><input name="area" maxlength="80" placeholder="{% t 'For example Kariakoo' %}" value="{{ form.area.value|default:'' }}"></label>
+  <label class="field"><span>{% t 'What you would tell another shop owner' %}</span><textarea name="message" maxlength="400" minlength="15" required rows="4">{{ form.message.value|default:'' }}</textarea>{% if form.message.errors %}<small class="err">{% for e in form.message.errors %}{{ e|trw:request }} {% endfor %}</small>{% endif %}</label>
+  <div class="row end"><a class="btn" href="{% url 'website:home' %}">{% t 'Back' %}</a><button class="btn main">{% icon 'send' %}{% t 'Send' %}</button></div>
+</form></div>{% endblock %}

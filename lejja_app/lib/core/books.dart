@@ -41,6 +41,9 @@ class Books extends ChangeNotifier {
   List<Map<String, dynamic>> refused = [];
   Map<String, dynamic> plan = const {};
 
+  /// The newest Android app the server knows of: {'version', 'url'}, empty when none.
+  Map<String, dynamic> latestApp = const {};
+
   /// The words voice entry listens for: the latest from the server, else the copy built into the app.
   Map<String, dynamic> voice = voiceWords;
   int waiting = 0;
@@ -329,6 +332,7 @@ class Books extends ChangeNotifier {
     final since = await db.meta('since');
     final data = await api.get('/sync/pull/', query: since == null ? null : {'since': since});
     final full = data['full'] == true;
+    if (data['app'] is Map) latestApp = Map<String, dynamic>.from(data['app'] as Map);
     if (full) {
       await db.replaceAll('product', data['products'] as List? ?? const []);
     } else {

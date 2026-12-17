@@ -6,14 +6,18 @@ from django.db import models
 from django.utils import timezone
 
 
+TIERS = [("bronze", "Bronze"), ("silver", "Silver"), ("gold", "Gold")]
+
+
 class Subscription(models.Model):
     """
-    One plan per owner account, covering every shop the owner opens: a trial
-    first, then the monthly price. Staff work under their owner's plan.
+    One plan per owner account, covering the owner's shops up to the tier's limit: a trial
+    first, then the tier's monthly price. Staff work under their owner's plan.
     """
 
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscription")
     trial = models.BooleanField(default=True)
+    tier = models.CharField(max_length=6, choices=TIERS, default="bronze")
     ends_on = models.DateField()
     reminders = models.BooleanField(default=True)
     last_reminder_on = models.DateField(null=True, blank=True)
@@ -60,6 +64,7 @@ class PlanPayment(models.Model):
     shop = models.ForeignKey("shops.Shop", null=True, blank=True, on_delete=models.SET_NULL, related_name="plan_payments",
                              help_text="The shop the payment was made from")
     months = models.PositiveSmallIntegerField(default=1)
+    tier = models.CharField(max_length=6, choices=TIERS, default="bronze")
     amount = models.PositiveIntegerField()
     method = models.CharField(max_length=9, choices=METHODS, default="mpesa")
     phone = models.CharField(max_length=15, blank=True)

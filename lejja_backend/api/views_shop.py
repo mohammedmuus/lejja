@@ -77,7 +77,10 @@ def pull(request):
     price = PlatformSettings.load().monthly_price
     shop.last_sync_at = now
     shop.save(update_fields=["last_sync_at"])
+    from siteconfig.releases import latest
+
     return ok({
+        "app": latest() if request.headers.get("X-App-Platform", "android") != "ios" else {},
         "server_time": now.isoformat(),
         "shop": serial.shop(shop, member), "plan": serial.plan(billing.plan_of(shop), price),
         "products": [serial.product(p) for p in products],
@@ -112,10 +115,19 @@ def push(request):
     return ok({"results": results, "server_time": timezone.now().isoformat()})
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @parser_classes([MultiPartParser])
 def expense_receipt(request, pk):
+    """GET shows the receipt photo to people of the shop who see expenses; POST adds one."""
     expense = get_object_or_404(Expense, pk=pk, shop=request.shop)
+    if not request.member.may("expenses"):
+        return fail("You do not have access to this.", 403, request=request)
+    if request.method == "GET":
+        if not expense.receipt:
+            return fail("No photo.", 404, request=request)
+        response = FileResponse(expense.receipt.open("rb"))
+        response["Cache-Control"] = "private, no-store"
+        return response
     photo = request.FILES.get("photo")
     if photo is None:
         return fail("Choose a photo of the receipt.", request=request)
@@ -177,6 +189,30 @@ def stock_card(request, pk):
     fig = card_figures(product)
     figures = {k: (str(v) if isinstance(v, Decimal) else v) for k, v in fig.items()}
     return ok({"product": serial.product(product), "moves": rows, "figures": figures, **meta})
+
+
+@api_view(["GET"])
+def sales_find(request):
+    """Every receipt of the shop, found by number, item or customer, twenty to a page, for the Receipts and invoices screen."""
+    if not request.member.may("sell"):
+        return fail("You do not have access to this.", 403, request=request)
+    qs = Sale.objects.filter(shop=request.shop).select_related("by", "customer").prefetch_related("lines")
+    method = request.query_params.get("method", "")
+    if method in ("cash", "mpesa", "bank", "credit"):
+        qs = qs.filter(method=method)
+    find = str(request.query_params.get("q", "")).strip()[:60]
+    if find:
+        match = Q(customer__name__icontains=find) | Q(lines__name__icontains=find)
+        if find.isdigit():
+            match |= Q(number=int(find))
+        qs = qs.filter(match).distinct()
+    page, info = page_of(request, qs, 20)
+    rows = []
+    for s in page:
+        row = serial.sale(s)
+        row["customer_name"] = s.customer.name if s.customer_id else ""
+        rows.append(row)
+    return ok({"sales": rows, **info, "pages": page.paginator.num_pages})
 
 
 @api_view(["GET"])
@@ -319,7 +355,7 @@ def download(request, pk):
         if data is None:
             raise Http404()
         response = HttpResponse(data, content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="{name}"'
+        response["Content-Disposition"] = f'{"attachment" if request.GET.get("dl") == "1" else "inline"}; filename="{name}"'
         return response
     start, end = parse_date(p["from"]), parse_date(p["to"])
     if p["kind"] == "estimates":
@@ -449,7 +485,8 @@ def plan(request):
     price = PlatformSettings.load().monthly_price
     payments = PlanPayment.objects.filter(shop=request.shop)[:12]
     return ok({"plan": serial.plan(billing.plan_of(request.shop), price),
-               "payments": [{"id": str(p.pk), "amount": p.amount, "months": p.months, "method": p.get_method_display(), "state": p.state,
+               "shop_count": request.shop.owner.owned_shops.exclude(state="closing").count(),
+               "payments": [{"id": str(p.pk), "amount": p.amount, "months": p.months, "tier": p.tier, "method": p.get_method_display(), "state": p.state,
                              "at": serial.when(p.created_at)} for p in payments]})
 
 
@@ -459,7 +496,8 @@ def plan_pay(request):
     if limited(request, "pay", 6, 900):
         return fail("Too many attempts. Please wait a few minutes.", 429, request=request)
     try:
-        payment = billing.start_mobile(request.shop, text(request, "phone", 20), text(request, "method", 9), number(request, "months", 1))
+        payment = billing.start_mobile(request.shop, text(request, "phone", 20), text(request, "method", 9), number(request, "months", 1),
+                                       text(request, "tier", 6) or None)
     except billing.BillingError as error:
         return fail(str(error), request=request)
     log(request._request, "payment", f"Plan payment {payment.external_id}", f"TSh {payment.amount:,} started", shop=request.shop, platform=False)

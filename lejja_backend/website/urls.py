@@ -6,6 +6,7 @@ app_name = "website"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("stories/", views.testimonial, name="testimonial"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("account/delete/", views.delete_account, name="delete_account"),

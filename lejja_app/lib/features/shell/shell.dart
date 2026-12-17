@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/books.dart';
+import '../../core/config.dart';
 import '../../core/glass.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
@@ -35,6 +39,33 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
 
+  /// Versions already offered in this run of the app, so the question comes once and not after every sync.
+  static final Set<String> _offered = {};
+
+  /// After a sync, when a newer Android app is on offer, asks once whether to get it. Installing over the old app keeps the shop's data.
+  void _offerUpdate(Books books) {
+    if (!Platform.isAndroid) return;
+    final version = '${books.latestApp['version'] ?? ''}';
+    final url = '${books.latestApp['url'] ?? ''}';
+    if (version.isEmpty || !url.startsWith('https://') || _offered.contains(version) || !Session.newer(version, AppConfig.version)) return;
+    _offered.add(version);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text(t('A new version of Lejja is ready')),
+          content: Text('${t('Version')} $version. ${t('Install it over this one. Your shop stays as it is, nothing needs to be uninstalled.')}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('Later'))),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: Text(t('Update'))),
+          ],
+        ),
+      );
+      if (go == true) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +88,7 @@ class _ShellState extends State<Shell> {
     return ListenableBuilder(
       listenable: books,
       builder: (context, _) {
+        if (!books.syncing) _offerUpdate(books);
         // Each tab shows only when the owner gave this person that menu; the server refuses the rest anyway.
         final tabs = [
           if (books.may('sell')) _Tab(t('Sell'), Icons.shopping_bag_outlined, const SellScreen()),

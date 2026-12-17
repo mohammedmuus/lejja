@@ -35,16 +35,22 @@
   </div>
 </div></section>
 <section class="sec" id="price"><div class="wrap">
-  <div class="eyebrow">{% t 'Price' %}</div><h2>{% t 'One plan for every shop' %}</h2>
-  <p class="lead">{% t 'You pay monthly for each shop. Staff accounts, extra phones and computers, and every report come with it.' %}</p>
-  <div class="price">
-    <div class="card glass" data-reveal style="background:var(--pill);color:var(--pill-fg)"><div class="small" style="color:var(--onpill-muted);font-weight:600">{% t 'Each shop' %}</div>
-      <div class="big" style="color:var(--pill-fg)">TSh {{ price|tsh }}</div><div style="color:var(--onpill-muted)">{% t 'a month' %}. {% t 'Try it for' %} {{ trial_days }} {% t 'days before you pay.' %}</div>
-      <a class="btn red" href="{% url 'shopapp:signup' %}" style="margin-top:20px">{% t 'Open your shop' %}</a></div>
-    <div class="card glass" data-reveal><ul class="ticks" style="margin:0">
-      <li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Daily cash count against the books' %}</li><li>{% t 'Keeps working when the internet is off' %}</li></ul></div>
+  <div class="eyebrow">{% t 'Price' %}</div><h2>{% t 'Plans by number of shops' %}</h2>
+  <p class="lead">{% t 'One monthly payment for the whole account. Staff accounts, extra phones and computers, and every report come with every plan.' %} {% t 'Try it for' %} {{ trial_days }} {% t 'days before you pay.' %}</p>
+  <div class="price3">{% for t in tiers %}
+    <div class="card glass{% if forloop.counter == 2 %} mid{% endif %}" data-reveal><div class="small tname">{{ t.name|trw:request }}</div>
+      <div class="big">TSh {{ t.price|tsh }}</div><div class="muted">{% t 'a month' %}</div>
+      <p class="tshops">{% if t.shops %}{% t 'up to' %} {{ t.shops }} {% t 'shops' %}{% else %}{% t 'any number of shops' %}{% endif %}</p>
+      <a class="btn{% if forloop.counter == 2 %} red{% endif %}" href="{% url 'shopapp:signup' %}">{% t 'Open your shop' %}</a></div>{% endfor %}
   </div>
+  <ul class="ticks pticks">
+    <li>{% t 'Phone and computer, one account' %}</li><li>{% t 'Staff logins, with the owner in control' %}</li><li>{% t 'Reports in English and Kiswahili, PDF or Excel' %}</li><li>{% t 'Daily cash count against the books' %}</li><li>{% t 'Keeps working when the internet is off' %}</li></ul>
 </div></section>
+{% if wall %}<section class="sec stories" id="stories"><div class="wrap">
+  <div class="eyebrow">{% t 'Shop owners' %}</div><h2>{% t 'From shops using Lejja' %}</h2>
+  <div class="wall">{% for w in wall %}<figure class="say" data-reveal><blockquote>{{ w.message }}</blockquote><figcaption><b>{{ w.name }}</b>{% if w.shop or w.area %}<span>{{ w.shop }}{% if w.shop and w.area %}, {% endif %}{{ w.area }}</span>{% endif %}</figcaption></figure>{% endfor %}</div>
+  <p class="small" style="margin-top:18px"><a class="link" href="{% url 'website:testimonial' %}">{% t 'Using Lejja? Tell us about your shop' %}</a></p>
+</div></section>{% endif %}
 <section class="sec" id="app"><div class="wrap cols even" style="align-items:center">
   <div><div class="eyebrow">{% t 'Get the app' %}</div><h2>{% t 'The Lejja app' %}</h2>
     <p class="lead">{% t 'Sell, add stock and record expenses from your phone, with or without internet. On a computer, open Lejja in a browser and sign in with the same phone number or email.' %}</p>

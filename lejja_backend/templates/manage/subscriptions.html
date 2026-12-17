@@ -1,7 +1,7 @@
 {% extends "manage/base.html" %}
 {% block page_title %}{% t 'Subscriptions' %}{% endblock %}
 {% block content %}
-<div class="top rise"><div class="grow"><h1>{% t 'Subscriptions' %}</h1><p>TSh {{ price|tsh }} {% t 'a month for each account, whatever the number of shops.' %}</p></div></div>
+<div class="top rise"><div class="grow"><h1>{% t 'Subscriptions' %}</h1><p>{% for t in tiers %}{{ t.name|trw:request }} TSh {{ t.price|tsh }} ({% if t.shops %}{{ t.shops }} {% t 'shops' %}{% else %}{% t 'any number of shops' %}{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}. {% t 'Prices are set in Settings.' %}</p></div></div>
 <div class="stats rise d1">
   <a class="stat glass" href="?show=trial"><small>{% t 'Trial' %}</small><strong>{{ counts.trial }}</strong></a>
   <a class="stat dark" href="?show=paid"><small>{% t 'Paid' %}</small><strong>{{ counts.paid }}</strong></a>
@@ -11,10 +11,10 @@
 <section class="card glass rise d2">
 <form class="row" style="margin-bottom:12px"><input class="input" name="q" value="{{ q }}" placeholder="{% t 'Owner, phone or shop' %}" style="flex:1;min-width:180px"><input type="hidden" name="show" value="{{ show }}">
 <div class="seg"><a href="?q={{ q }}" class="{% if not show %}on{% endif %}">{% t 'All' %}</a><a href="?show=ending&q={{ q }}" class="{% if show == 'ending' %}on{% endif %}">{% t 'Ending in 7 days' %}</a></div></form>
-<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Owner' %}</th><th class="num">{% t 'Shops' %}</th><th>{% t 'Status' %}</th><th>{% t 'Ends' %}</th><th class="num">{% t 'Days left' %}</th><th class="hide-m">{% t 'Reminders' %}</th></tr></thead><tbody>
-{% for p in page %}<tr><td><a class="link" href="{% url 'dashboard:shops' %}?q={{ p.owner.phone|default:p.owner.email|urlencode }}">{{ p.owner.name }}</a><br><span class="small muted">{{ p.owner.contact }}</span></td><td class="num">{{ p.shop_count }}</td>
+<div class="tablewrap"><table class="t"><thead><tr><th>{% t 'Owner' %}</th><th class="num">{% t 'Shops' %}</th><th>{% t 'Plan' %}</th><th>{% t 'Status' %}</th><th>{% t 'Ends' %}</th><th class="num">{% t 'Days left' %}</th><th class="hide-m">{% t 'Change' %}</th></tr></thead><tbody>
+{% for p in page %}<tr><td><a class="link" href="{% url 'dashboard:shops' %}?q={{ p.owner.phone|default:p.owner.email|urlencode }}">{{ p.owner.name }}</a><br><span class="small muted">{{ p.owner.contact }}</span></td><td class="num">{{ p.shop_count }}</td><td>{{ p.get_tier_display|trw:request }}</td>
 <td><span class="chip {% if p.status == 'paid' %}green{% elif p.status == 'trial' %}amber{% else %}red{% endif %}">{{ p.status_label|trw:request }}</span></td><td class="nowrap">{% day p.ends_on '%d %b %Y' %}</td><td class="num">{{ p.days_left }}</td>
-<td class="hide-m"><form method="post" class="row" style="gap:6px">{% csrf_token %}<input type="hidden" name="plan" value="{{ p.pk }}"><label class="row" style="gap:6px"><input type="checkbox" name="reminders" {% if p.reminders %}checked{% endif %}>SMS</label><button class="btn sm">{% t 'Save' %}</button></form></td></tr>
-{% empty %}<tr><td colspan="6" class="empty">{% t 'No plans here.' %}</td></tr>{% endfor %}</tbody></table></div>
+<td class="hide-m"><form method="post" class="row" style="gap:6px">{% csrf_token %}<input type="hidden" name="plan" value="{{ p.pk }}"><select name="tier" class="input" style="width:auto;padding:4px 8px" aria-label="{% t 'Plan' %}">{% for t in tiers %}<option value="{{ t.key }}" {% if t.key == p.tier %}selected{% endif %}>{{ t.name|trw:request }}</option>{% endfor %}</select><label class="row" style="gap:6px"><input type="checkbox" name="reminders" {% if p.reminders %}checked{% endif %}>SMS</label><button class="btn sm">{% t 'Save' %}</button></form></td></tr>
+{% empty %}<tr><td colspan="7" class="empty">{% t 'No plans here.' %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "partials/pages.html" %}</section>
 {% endblock %}

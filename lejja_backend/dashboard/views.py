@@ -22,7 +22,7 @@ from outbox.models import KINDS as MESSAGE_KINDS, MessageLog
 from outbox.send import text as send_text
 from shops.models import Member, Shop
 from siteconfig import backups
-from siteconfig.models import AppControl, Backup, EstimateSettings, ContactMessage, PaymentKeys, PlatformSettings, RestoreRequest, SecuritySettings, SiteSettings, SmsKeys
+from siteconfig.models import Testimonial, AppControl, Backup, EstimateSettings, ContactMessage, PaymentKeys, PlatformSettings, RestoreRequest, SecuritySettings, SiteSettings, SmsKeys
 from support.models import Ticket, TicketMessage
 
 from .access import area, excel, paginate, super_only
@@ -45,7 +45,6 @@ def overview(request):
     status = {"trial": 0, "paid": 0, "overdue": 0, "readonly": 0}
     for p in plans:
         status[p.status] += 1
-    price = PlatformSettings.load().monthly_price
     today = timezone.localdate()
     month_start = today.replace(day=1)
     paid_month = PlanPayment.objects.filter(state="paid", paid_at__date__gte=month_start).aggregate(s=Sum("amount"))["s"] or 0
@@ -62,7 +61,7 @@ def overview(request):
     sms_keys = SmsKeys.load()
     last_backup = Backup.objects.filter(state="ready").first()
     return render(request, "manage/overview.html", {
-        "shops": Shop.objects.exclude(state="closing").count(), "status": status, "mrr": status["paid"] * price, "paid_month": paid_month, "new_shops": new_shops, "behind": behind,
+        "shops": Shop.objects.exclude(state="closing").count(), "status": status, "mrr": sum(billing.price_of(p) for p in plans if p.status == "paid"), "paid_month": paid_month, "new_shops": new_shops, "behind": behind,
         "open_tickets": Ticket.objects.exclude(state="solved").count(), "failed_sms": MessageLog.objects.filter(state="failed", created_at__gte=week_ago).count(),
         "sms": sms_keys, "sms_low": sms_keys.balance < PlatformSettings.load().sms_balance_alert, "last_backup": last_backup, "days": days,
         "contacts": ContactMessage.objects.filter(handled_at__isnull=True).count(), "recent": AuditLog.objects.select_related("shop")[:8],
@@ -146,11 +145,15 @@ def subscriptions(request):
     if request.method == "POST":
         sub = get_object_or_404(Subscription, pk=request.POST.get("plan"))
         sub.reminders = request.POST.get("reminders") == "on"
-        sub.save(update_fields=["reminders"])
-        log(request, "changed", f"Plan: {sub.owner}", f"Reminders {'on' if sub.reminders else 'off'}")
+        tier = request.POST.get("tier")
+        moved = tier in ("bronze", "silver", "gold") and tier != sub.tier
+        if moved:
+            sub.tier = tier
+        sub.save(update_fields=["reminders", "tier"])
+        log(request, "changed", f"Plan: {sub.owner}", f"Reminders {'on' if sub.reminders else 'off'}" + (f", tier {tier}" if moved else ""))
         return redirect(request.get_full_path())
     return render(request, "manage/subscriptions.html", {"page": paginate(request, plans), "show": show, "q": q, "counts": counts,
-                                                         "price": PlatformSettings.load().monthly_price})
+                                                         "tiers": billing.tiers()})
 
 
 class ManualPaymentForm(forms.Form):
@@ -247,6 +250,37 @@ def messages_view(request):
     return render(request, "manage/messages.html", {"page": paginate(request, qs), "kinds": MESSAGE_KINDS, "kind": kind, "state": state, "channel": channel,
                                                     "sms": SmsKeys.load(), "week": {c["state"]: c["n"] for c in counts},
                                                     "contacts": ContactMessage.objects.filter(handled_at__isnull=True)[:20]})
+
+
+@area("testimonials")
+def testimonials(request):
+    """Words sent from the website. None shows on the website until it is made active here."""
+    if request.method == "POST":
+        item = get_object_or_404(Testimonial, pk=request.POST.get("item"))
+        action = request.POST.get("action")
+        if action == "show":
+            item.active, item.approved_at, item.approved_by = True, timezone.now(), request.user
+            item.save(update_fields=["active", "approved_at", "approved_by"])
+            log(request, "changed", f"Testimonial: {item.name}", "Shown on the website")
+        elif action == "hide":
+            item.active = False
+            item.save(update_fields=["active"])
+            log(request, "changed", f"Testimonial: {item.name}", "Hidden from the website")
+        elif action == "delete":
+            log(request, "deleted", f"Testimonial: {item.name}", item.message[:80])
+            item.delete()
+        return redirect(request.get_full_path())
+    show = request.GET.get("show", "waiting")
+    qs = Testimonial.objects.all()
+    if show == "waiting":
+        qs = qs.filter(active=False)
+    elif show == "shown":
+        qs = qs.filter(active=True)
+    q = request.GET.get("q", "").strip()[:80]
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(shop__icontains=q) | Q(area__icontains=q) | Q(message__icontains=q))
+    return render(request, "manage/testimonials.html", {"page": paginate(request, qs, 12), "show": show, "q": q,
+                                                        "waiting": Testimonial.objects.filter(active=False).count()})
 
 
 @area("support")
@@ -463,7 +497,7 @@ class SiteForm(forms.ModelForm):
 class PlatformForm(forms.ModelForm):
     class Meta:
         model = PlatformSettings
-        fields = ["monthly_price", "trial_days", "grace_days", "reminder_days", "code_minutes", "resend_seconds", "code_tries", "pause_minutes",
+        fields = ["monthly_price", "silver_price", "gold_price", "bronze_shops", "silver_shops", "trial_days", "grace_days", "reminder_days", "code_minutes", "resend_seconds", "code_tries", "pause_minutes",
                   "sms_balance_alert", "day_close_hour"]
 
 
@@ -476,7 +510,7 @@ class SecurityForm(forms.ModelForm):
 class AppForm(forms.ModelForm):
     class Meta:
         model = AppControl
-        fields = ["min_android", "min_ios", "banner"]
+        fields = ["min_android", "min_ios", "banner", "github_repo", "latest_android", "latest_apk_url"]
 
 
 class PayForm(forms.ModelForm):

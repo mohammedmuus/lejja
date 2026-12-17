@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/printer.dart';
 import '../../core/session.dart';
+import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
 /// A sale's lines, with a void for the owner.
@@ -29,14 +30,7 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> sale) {
         if (toInt(sale['discount']) > 0) Line(title: t('Discount'), trailing: Text('-${money(sale['discount'])}')),
         Line(title: t('Total'), trailing: Text('TSh ${money(sale['total'])}', style: const TextStyle(fontWeight: FontWeight.w800))),
         const SizedBox(height: 14),
-        SoftButton(
-          label: t('Print'),
-          icon: Icons.print_outlined,
-          onTap: () async {
-            final ok = await ReceiptPrinter.saved() != null && await ReceiptPrinter.receipt(books.shop, sale);
-            if (sheet.mounted) say(sheet, ok ? t('Sent to the printer.') : t('Choose the Bluetooth printer in Settings first.'), error: !ok);
-          },
-        ),
+        _PrintButton(books: books, sale: sale),
         const SizedBox(height: 8),
         _PdfButton(books: books, sale: sale),
         const SizedBox(height: 8),
@@ -56,6 +50,63 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> sale) {
   );
 }
 
+/// Prints on the Bluetooth printer chosen in Lejja's settings. The answer shows inside the sheet, where it can be seen.
+class _PrintButton extends StatefulWidget {
+  const _PrintButton({required this.books, required this.sale});
+
+  final Books books;
+  final Map<String, dynamic> sale;
+
+  @override
+  State<_PrintButton> createState() => _PrintButtonState();
+}
+
+class _PrintButtonState extends State<_PrintButton> {
+  bool _busy = false;
+  String _said = '';
+  bool _bad = false;
+
+  Future<void> _print() async {
+    if (await ReceiptPrinter.saved() == null) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text(t('No printer chosen yet')),
+          content: Text(t("First pair the printer in your phone's Bluetooth settings. Then in Lejja open More, Settings and tap Bluetooth printer to choose it. You can download the PDF instead.")),
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(t('OK')))],
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _said = t('Printing');
+      _bad = false;
+    });
+    final ok = await ReceiptPrinter.receipt(widget.books.shop, widget.sale);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _bad = !ok;
+      _said = ok ? t('Sent to the printer.') : t('The printer did not answer. Check that it is on and near the phone.');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SoftButton(label: _busy ? t('Printing') : t('Print'), icon: Icons.print_outlined, onTap: _busy ? null : _print),
+      if (_said.isNotEmpty && !_busy)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_said, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: _bad ? p.redText : p.strong)),
+        ),
+    ]);
+  }
+}
+
 /// Opens the receipt as a PDF, the same way as an invoice, for a shop with no Bluetooth printer.
 class _PdfButton extends StatefulWidget {
   const _PdfButton({required this.books, required this.sale});
@@ -69,17 +120,21 @@ class _PdfButton extends StatefulWidget {
 
 class _PdfButtonState extends State<_PdfButton> {
   bool _busy = false;
+  String _err = '';
 
   Future<void> _open() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
     try {
       // A sale made a moment ago may still be on its way to the server, so send it first.
       if (widget.sale['pending'] == true || widget.books.waiting > 0) await widget.books.sync();
       final res = await widget.books.api.post('/reports/ticket/', body: {'kind': 'receipt', 'id': widget.sale['id']});
-      await launchUrl(Uri.parse('${res['url']}'), mode: LaunchMode.externalApplication);
+      await launchUrl(Uri.parse('${res['url']}?dl=1'), mode: LaunchMode.externalApplication);
     } on ApiError catch (e) {
       if (mounted) {
-        say(context, e.offline ? t('The PDF needs internet. Try again when you are online.') : (e.status == 404 ? t('This sale is still sending. Try again in a moment.') : e.message), error: true);
+        setState(() => _err = e.offline ? t('The PDF needs internet. Try again when you are online.') : (e.status == 404 ? t('This sale is still sending. Try again in a moment.') : e.message));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -88,6 +143,13 @@ class _PdfButtonState extends State<_PdfButton> {
 
   @override
   Widget build(BuildContext context) {
-    return SoftButton(label: _busy ? t('Preparing the PDF') : t('Download PDF'), icon: Icons.picture_as_pdf_outlined, onTap: _busy ? null : _open);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SoftButton(label: _busy ? t('Preparing the PDF') : t('Download PDF'), icon: Icons.picture_as_pdf_outlined, onTap: _busy ? null : _open),
+      if (_err.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_err, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Pal.of(context).redText)),
+        ),
+    ]);
   }
 }

@@ -1,0 +1,20 @@
+{% extends "shop/base.html" %}
+{% block page_title %}{% t 'Receipts and invoices' %}{% endblock %}
+{% block content %}
+<div class="top rise"><div class="grow"><h1>{% t 'Receipts and invoices' %}</h1><p>{% t 'Find any receipt by number, item, customer or day. Print it or download the PDF.' %}</p></div></div>
+{% include "partials/papers_tabs.html" with tab="receipts" can_receipts=True %}
+<section class="card glass rise">
+  <form class="row" style="margin-bottom:12px" data-autosubmit>
+    <label class="infind" style="flex:1;min-width:200px"><span class="sr">{% t 'Search sales' %}</span>{% icon 'search' %}<input type="search" class="input" name="q" value="{{ find }}" placeholder="{% t 'Search by number, item or customer' %}" autocomplete="off"></label>
+    <select class="input" name="method" style="width:auto"><option value="">{% t 'Paid with' %}</option>{% for v, l in methods %}<option value="{{ v }}" {% if request.GET.method == v %}selected{% endif %}>{{ l|trw:request }}</option>{% endfor %}</select>
+    <input type="date" class="input" name="day" value="{{ day|date:'Y-m-d' }}" style="width:auto" aria-label="{% t 'Date' %}">
+  </form>
+  <div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>{% t 'Date' %}</th><th>{% t 'Customer' %}</th><th class="hide-m">{% t 'Paid with' %}</th><th class="num">{% t 'Total' %}</th><th></th></tr></thead><tbody>
+  {% for s in page %}<tr class="{% if s.voided_at %}void{% endif %}"><td><a class="link" href="{% url 'shopapp:receipt' s.pk %}">{{ s.number }}</a></td><td class="nowrap">{% day s.created_at '%d %b %H:%M' %}</td>
+    <td>{{ s.customer.name|default:'-' }}</td><td class="hide-m">{{ s.get_method_display|trw:request }}</td><td class="num">{{ s.total|tsh }}</td>
+    <td class="num nowrap"><a class="btn sm hide-m" href="{% url 'shopapp:receipt' s.pk %}" aria-label="{% t 'Print' %}" title="{% t 'Print' %}">{% icon 'print' 15 %}</a> <a class="btn sm" href="{% url 'shopapp:receipt_pdf' s.pk %}" aria-label="{% t 'Download PDF' %}" title="{% t 'Download PDF' %}">{% icon 'download' 15 %}</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'No receipts for this choice.' %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% include "partials/pages.html" %}
+</section>
+{% endblock %}

@@ -8,7 +8,7 @@ from audit.utils import log
 from shops.phones import normalise
 
 from . import azampay
-from .models import PROVIDERS, PlanPayment, Subscription
+from .models import PROVIDERS, TIERS, PlanPayment, Subscription
 
 
 class BillingError(Exception):
@@ -19,6 +19,40 @@ def settings_():
     from siteconfig.models import PlatformSettings
 
     return PlatformSettings.load()
+
+
+def tiers():
+    """Bronze, Silver and Gold as set in the super admin settings. shops is None for no limit."""
+    s = settings_()
+    return [
+        {"key": "bronze", "name": "Bronze", "price": s.monthly_price, "shops": s.bronze_shops},
+        {"key": "silver", "name": "Silver", "price": s.silver_price, "shops": s.silver_shops},
+        {"key": "gold", "name": "Gold", "price": s.gold_price, "shops": None},
+    ]
+
+
+def tier(key):
+    return next((t for t in tiers() if t["key"] == key), tiers()[0])
+
+
+def price_of(plan):
+    return tier(plan.tier)["price"]
+
+
+def shop_limit(owner):
+    """How many open shops the owner's plan allows. None means no limit."""
+    return tier(plan_for(owner).tier)["shops"]
+
+
+def can_add_shop(owner):
+    """(True, "") or (False, why). Counts the owner's shops that are open or waiting."""
+    limit = shop_limit(owner)
+    if limit is None:
+        return True, ""
+    count = owner.owned_shops.exclude(state="closing").count()
+    if count < limit:
+        return True, ""
+    return False, "Your plan has reached its number of shops. Move to a bigger plan to add more."
 
 
 def start_trial(owner):
@@ -38,17 +72,19 @@ def plan_of(shop):
 
 
 @transaction.atomic
-def extend(owner, months, by=None, note=""):
+def extend(owner, months, by=None, note="", tier_key=None):
     plan_for(owner)
     plan = Subscription.objects.select_for_update().get(owner=owner)
     start = max(plan.ends_on, timezone.localdate())
     plan.ends_on = start + timedelta(days=30 * months)
     plan.trial = False
-    plan.save(update_fields=["ends_on", "trial", "updated_at"])
+    if tier_key in dict(TIERS):
+        plan.tier = tier_key
+    plan.save(update_fields=["ends_on", "trial", "tier", "updated_at"])
     return plan
 
 
-def start_mobile(shop, phone, method, months=1):
+def start_mobile(shop, phone, method, months=1, tier_key=None):
     """Starts an AzamPay push to the owner's phone and records a waiting payment."""
     digits = normalise(phone)
     if not digits or not digits.startswith("255"):
@@ -58,7 +94,11 @@ def start_mobile(shop, phone, method, months=1):
     if not azampay.is_on():
         raise BillingError("Mobile payments are off right now. Pay at the office or call us.")
     months = max(1, min(int(months or 1), 12))
-    payment = PlanPayment.objects.create(owner=shop.owner, shop=shop, months=months, amount=settings_().monthly_price * months, method=method, phone=digits,
+    chosen = tier(tier_key or plan_for(shop.owner).tier)
+    count = shop.owner.owned_shops.exclude(state="closing").count()
+    if chosen["shops"] is not None and count > chosen["shops"]:
+        raise BillingError("You have more shops than this plan covers. Pick a bigger plan.")
+    payment = PlanPayment.objects.create(owner=shop.owner, shop=shop, months=months, tier=chosen["key"], amount=chosen["price"] * months, method=method, phone=digits,
                                          external_id=f"LJ{secrets.token_hex(8).upper()}")
     try:
         payment.transaction_id = azampay.mno_checkout(payment, PROVIDERS[method])
@@ -88,7 +128,7 @@ def confirm(payment, reference="", by=None):
     if reference:
         payment.reference = reference[:60]
     payment.save(update_fields=["state", "paid_at", "matched_by", "reference"])
-    extend(payment.owner, payment.months)
+    extend(payment.owner, payment.months, tier_key=payment.tier)
     return payment
 
 
@@ -112,8 +152,8 @@ def send_reminders():
     from outbox.send import text
 
     sent = 0
-    price = settings_().monthly_price
     for plan in due_reminders():
+        price = price_of(plan)
         owner = plan.owner
         shop = owner.owned_shops.filter(state="active").order_by("created_at").first()
         phone = owner.phone or (shop.phone if shop else "")

@@ -102,6 +102,9 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     return _compare(AppConfig.version, lowest) < 0;
   }
 
+  /// True when version [a] is newer than [b], as in 1.2.0 against 1.1.9.
+  static bool newer(String a, String b) => _compare(a, b) > 0;
+
   static int _compare(String a, String b) {
     List<int> parts(String v) => RegExp(r'\d+').allMatches(v).take(3).map((m) => int.parse(m.group(0)!)).toList();
     final x = parts(a), y = parts(b);

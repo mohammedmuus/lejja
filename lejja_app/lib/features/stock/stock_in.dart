@@ -40,6 +40,7 @@ class _StockInState extends State<StockIn> {
   String _heard = '';
   String _mode = 'pack';
   String _cat = '';
+  int _page = 0;
   String _paid = 'cash';
   bool _busy = false;
   bool _searching = false;
@@ -303,6 +304,9 @@ class _StockInState extends State<StockIn> {
       for (final x in all)
         if ((q.isEmpty || '${x['name']}'.toLowerCase().contains(q) || '${x['barcode'] ?? ''}' == q) && (_cat.isEmpty || x['category'] == _cat)) x,
     ];
+    final pages = (shown.length / 6).ceil().clamp(1, 1 << 20);
+    final page = _page.clamp(0, pages - 1);
+    final onPage = shown.skip(page * 6).take(6).toList();
     final width = MediaQuery.sizeOf(context).width;
     final per = width >= 900 ? 5 : (width >= 600 ? 4 : 3);
     final packs = _order.fold<num>(0, (a, id) => a + (_lines[id]?.packs ?? 0));
@@ -356,7 +360,7 @@ class _StockInState extends State<StockIn> {
               TextField(
                 controller: _search,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _page = 0),
                 onSubmitted: (v) {
                   final hit = all.where((x) => '${x['barcode'] ?? ''}' == v.trim()).firstOrNull ?? (shown.length == 1 ? shown.first : null);
                   if (hit != null) {
@@ -378,8 +382,14 @@ class _StockInState extends State<StockIn> {
             if (cats.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                Chip2(t('All'), on: _cat.isEmpty, onTap: () => setState(() => _cat = '')),
-                for (final c in cats) Chip2(c, on: _cat == c, onTap: () => setState(() => _cat = c)),
+                Chip2(t('All'), on: _cat.isEmpty, onTap: () => setState(() {
+                  _cat = '';
+                  _page = 0;
+                })),
+                for (final c in cats) Chip2(c, on: _cat == c, onTap: () => setState(() {
+                  _cat = c;
+                  _page = 0;
+                })),
               ]),
             ],
             const SizedBox(height: 12),
@@ -398,15 +408,16 @@ class _StockInState extends State<StockIn> {
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: shown.length,
+                itemCount: onPage.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: per, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 122),
                 itemBuilder: (context, i) => _InTile(
-                  product: shown[i],
-                  line: _lines['${shown[i]['id']}'],
-                  onTap: books.readOnly ? null : () => _tap(shown[i], 1),
-                  onMinus: books.readOnly ? null : () => _tap(shown[i], -1),
+                  product: onPage[i],
+                  line: _lines['${onPage[i]['id']}'],
+                  onTap: books.readOnly ? null : () => _tap(onPage[i], 1),
+                  onMinus: books.readOnly ? null : () => _tap(onPage[i], -1),
                 ),
               ),
+            if (all.isNotEmpty) PageArrows(page: page, pages: pages, onChanged: (v) => setState(() => _page = v)),
             if (all.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${shown.length} / ${all.length}', style: text.bodySmall)),
           ]),
         ),

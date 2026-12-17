@@ -27,6 +27,62 @@
   function csrf() { var m = $('meta[name="csrf"]'); return m ? m.getAttribute("content") : ""; }
   function word(key) { var el = document.getElementById("words"); if (!el) { return key; } try { return JSON.parse(el.textContent)[key] || key; } catch (e) { return key; } }
 
+  /* Shows a long set of items a few at a time, with arrows under them. update() takes the items that match the search
+     and filter; the rest are hidden. A new search goes back to the first page. */
+  function pager(host, size) {
+    var nav = document.createElement("nav"), state = { page: 0, items: [] };
+    nav.className = "pg";
+    nav.setAttribute("aria-label", word("Pages"));
+    nav.innerHTML = '<button type="button" class="btn sm ghost" data-step="-1" aria-label="' + word("Back") + '">&lsaquo;</button><span class="small muted"></span><button type="button" class="btn sm ghost" data-step="1" aria-label="' + word("Next") + '">&rsaquo;</button>';
+    host.parentNode.insertBefore(nav, host.nextSibling);
+    function paint() {
+      var pages = Math.max(1, Math.ceil(state.items.length / size));
+      state.page = Math.min(Math.max(state.page, 0), pages - 1);
+      state.items.forEach(function (el, i) { el.hidden = Math.floor(i / size) !== state.page; });
+      nav.hidden = pages < 2;
+      $("span", nav).textContent = (state.page + 1) + " / " + pages;
+      $('[data-step="-1"]', nav).disabled = state.page === 0;
+      $('[data-step="1"]', nav).disabled = state.page >= pages - 1;
+    }
+    $$("button", nav).forEach(function (b) {
+      on(b, "click", function () { state.page += Number(b.getAttribute("data-step")); paint(); });
+    });
+    return {
+      update: function (items, keep) { state.items = items; if (!keep) { state.page = 0; } paint(); },
+      showItem: function (el) { var i = state.items.indexOf(el); if (i >= 0) { state.page = Math.floor(i / size); paint(); } }
+    };
+  }
+
+  /* A list with a search box and filter chips: data-list="4" on the box, data-row on each row with data-text and data-tag. */
+  function listBoxes() {
+    $$("[data-list]").forEach(function (box) {
+      var rows = $$("[data-row]", box), find = $("[data-list-find]", box), tag = "all";
+      var body = rows.length ? rows[0].parentNode : null;
+      if (!body) { return; }
+      var none = $("[data-list-none]", box);
+      var pg = pager(body.closest("table") || body, Number(box.getAttribute("data-list")) || 4);
+      function show() {
+        var q = (find && find.value || "").toLowerCase().trim();
+        var hits = rows.filter(function (r) {
+          var okTag = tag === "all" || (" " + (r.getAttribute("data-tag") || "") + " ").indexOf(" " + tag + " ") >= 0;
+          return okTag && (!q || (r.getAttribute("data-text") || r.textContent).toLowerCase().indexOf(q) >= 0);
+        });
+        rows.forEach(function (r) { r.hidden = true; });
+        if (none) { none.hidden = hits.length > 0; }
+        pg.update(hits);
+      }
+      on(find, "input", show);
+      $$("[data-list-tag]", box).forEach(function (b) {
+        on(b, "click", function () {
+          tag = b.getAttribute("data-list-tag");
+          $$("[data-list-tag]", box).forEach(function (x) { x.classList.toggle("on", x === b); x.classList.toggle("dark", x === b); });
+          show();
+        });
+      });
+      show();
+    });
+  }
+
   function toast(text, kind) {
     var box = $(".toasts");
     if (!box) { box = document.createElement("div"); box.className = "toasts"; document.body.appendChild(box); }
@@ -84,7 +140,7 @@
   });
 
   /* Phone bottom bar: the bubble and red dot glide to the chosen item */
-  var bar = $(".mbar");
+  var bar = $("nav.mbar");
   function place(link, now) {
     if (!bar || !link) { return; }
     var bub = $(".bub", bar), dot = $(".pdot", bar);
@@ -274,18 +330,22 @@
     var channel = sell.getAttribute("data-channel") || "retail";
     var search = $("#find"), cat = "all";
 
+    var tileBox = $(".tiles", sell), tilePages = tileBox ? pager(tileBox, 6) : null;
     function priceOf(p) { return channel === "wholesale" ? p.wholesale_price : p.retail_price; }
-    function show() {
-      var q = (search && search.value || "").toLowerCase();
+    function show(keep) {
+      var q = (search && search.value || "").toLowerCase(), hits = [];
       $$(".tile", sell).forEach(function (t) {
         var p = byId[t.getAttribute("data-id")];
         var fits = (channel === "wholesale" ? p.sells_wholesale : p.sells_retail);
         var match = !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode && p.barcode === q);
         var inCat = cat === "all" || p.category === cat;
         t.style.display = fits && match && inCat ? "" : "none";
+        t.hidden = true;
+        if (fits && match && inCat) { hits.push(t); }
         $("strong", t).textContent = money(priceOf(p));
         $(".unit", t).textContent = channel === "wholesale" && p.kind === "pack" ? p.pack_name : p.unit_name;
       });
+      if (tilePages) { tilePages.update(hits, keep === true); }
     }
     function draw() {
       var box = $("#lines"), total = 0, count = 0;
@@ -818,7 +878,7 @@
           $(".small", row).textContent = lineText(l, p);
           $("span.num", row).textContent = money(lineAmount(l, p));
           totals();
-          tiles();
+          tiles(true);
         }
         [packsIn, unitsIn, costIn].forEach(function (i) { on(i, "input", edited); on(i, "click", function (e) { e.stopPropagation(); }); });
         on($(".drop", row), "click", function (e) { e.stopPropagation(); delete dLines[id]; dOrder = dOrder.filter(function (x) { return x !== id; }); draw(); });
@@ -827,7 +887,7 @@
       });
       $("#dempty").style.display = count ? "none" : "";
       totals();
-      tiles();
+      tiles(true);
     }
     function totals() {
       var total = 0, count = 0, packs = 0;
@@ -841,14 +901,16 @@
       $("#dsave").disabled = !count;
       $("#dbarsave").disabled = !count;
     }
-    function tiles() {
+    var dPages = $(".intiles", deliver) ? pager($(".intiles", deliver), 6) : null;
+    function tiles(keep) {
       var q = (dFind.value || "").toLowerCase().trim();
-      var shown = 0;
+      var shown = 0, hits = [];
       $$(".intile", deliver).forEach(function (t) {
         var id = t.getAttribute("data-id"), p = dById[id], l = dLines[id];
         var match = (!q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode && p.barcode === q)) && (dCat === "all" || p.category === dCat);
         t.style.display = match ? "" : "none";
-        if (match) { shown += 1; }
+        t.hidden = true;
+        if (match) { shown += 1; hits.push(t); }
         var badge = $(".badge", t);
         if (l) {
           t.classList.add("in");
@@ -856,6 +918,7 @@
         } else { t.classList.remove("in"); }
       });
       $("#dcount").textContent = shown + " / " + dProducts.length;
+      if (dPages) { dPages.update(hits, keep === true); }
     }
     $$(".intile", deliver).forEach(function (t) {
       var id = t.getAttribute("data-id");
@@ -1345,4 +1408,5 @@
     }, 2000);
   }
   }
+  listBoxes();
 })();

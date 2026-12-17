@@ -32,7 +32,7 @@
         <p class="small" style="margin-top:12px"><a href="{% url 'shopapp:password' %}"><b>{% t 'First time here or forgot your password?' %}</b></a></p>
       {% else %}
         <h2>{% t 'Open your shop' %}</h2>
-        <p class="muted" style="margin:4px 0 16px">{% t 'Start with a trial. No card is needed.' %} {% t 'One plan covers all your shops.' %}</p>
+        <p class="muted" style="margin:4px 0 16px">{% t 'Start with a trial. No card is needed.' %} {% t 'Your plan covers your shops up to its limit.' %}</p>
         <form method="post" action="{% url 'shopapp:signup' %}" data-shops>{% csrf_token %}
           <label class="field"><span>{% t 'Your name' %}</span><input name="name" value="{{ form.name|default:'' }}" required maxlength="120" autocomplete="name"></label>
           <div data-shop-rows>

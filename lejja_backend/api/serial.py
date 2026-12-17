@@ -42,8 +42,13 @@ def member(m):
             "rights": m.rights or [], "active": m.active}
 
 
-def plan(p, price):
-    return {"status": p.status, "trial": p.trial, "ends_on": p.ends_on.isoformat(), "days_left": p.days_left, "read_only": p.read_only, "price": price}
+def plan(p, price=None):
+    """The owner's plan with its tier. The price is always the tier's, whatever older callers pass."""
+    from billing.services import price_of, tier, tiers
+
+    t = tier(p.tier)
+    return {"status": p.status, "trial": p.trial, "ends_on": p.ends_on.isoformat(), "days_left": p.days_left, "read_only": p.read_only,
+            "price": price_of(p), "tier": t["key"], "tier_name": t["name"], "tier_shops": t["shops"], "tiers": tiers()}
 
 
 def shop(s, m=None):

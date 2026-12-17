@@ -41,6 +41,7 @@ class _SellScreenState extends State<SellScreen> {
   final Map<String, CartLine> _cart = {};
   String _channel = 'retail';
   String _cat = '';
+  int _page = 0;
   bool _started = false;
   final _listen = Listener1();
 
@@ -149,7 +150,10 @@ class _SellScreenState extends State<SellScreen> {
       return q.isEmpty || '${p['name']}'.toLowerCase().contains(q) || '${p['barcode']}' == q;
     }).toList();
     final cats = books.products.map((p) => '${p['category'] ?? ''}').where((c) => c.isNotEmpty).toSet().toList()..sort();
-    final recent = books.salesOn(today).take(15).toList();
+    final recent = books.salesOn(today).toList();
+    final pages = (products.length / 6).ceil().clamp(1, 1 << 20);
+    final page = _page.clamp(0, pages - 1);
+    final shown = products.skip(page * 6).take(6).toList();
     final per = Layout.tiles(context);
     return Stack(children: [
       ScrollPage(
@@ -175,7 +179,7 @@ class _SellScreenState extends State<SellScreen> {
             Expanded(
               child: TextField(
                 controller: _search,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _page = 0),
                 decoration: InputDecoration(hintText: t('Search or say the item'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
               ),
             ),
@@ -192,11 +196,18 @@ class _SellScreenState extends State<SellScreen> {
                 value: _channel,
                 onChanged: (v) => setState(() {
                   _channel = v;
+                  _page = 0;
                   _cart.clear();
                 }),
               ),
-            if (cats.isNotEmpty) Chip2(t('All'), on: _cat.isEmpty, onTap: () => setState(() => _cat = '')),
-            for (final c in cats) Chip2(c, on: _cat == c, onTap: () => setState(() => _cat = c)),
+            if (cats.isNotEmpty) Chip2(t('All'), on: _cat.isEmpty, onTap: () => setState(() {
+                  _cat = '';
+                  _page = 0;
+                })),
+            for (final c in cats) Chip2(c, on: _cat == c, onTap: () => setState(() {
+                  _cat = c;
+                  _page = 0;
+                })),
           ]),
           const SizedBox(height: 12),
           if (books.products.isEmpty)
@@ -211,35 +222,42 @@ class _SellScreenState extends State<SellScreen> {
               ]),
             )
           else
+          ...[
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: products.length,
+              itemCount: shown.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: per, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 112),
               itemBuilder: (context, i) => _Tile(
-                product: products[i],
-                price: _price(products[i]),
-                unit: _channel == 'wholesale' && products[i]['kind'] == 'pack' ? '${products[i]['pack_name']}' : '${products[i]['unit_name']}',
-                count: _cart['${products[i]['id']}']?.qty,
-                onTap: books.readOnly ? null : () => _add(products[i]),
+                product: shown[i],
+                price: _price(shown[i]),
+                unit: _channel == 'wholesale' && shown[i]['kind'] == 'pack' ? '${shown[i]['pack_name']}' : '${shown[i]['unit_name']}',
+                count: _cart['${shown[i]['id']}']?.qty,
+                onTap: books.readOnly ? null : () => _add(shown[i]),
               ),
             ),
+            if (products.isEmpty) Empty(t('Nothing matches the search.')),
+            PageArrows(page: page, pages: pages, onChanged: (v) => setState(() => _page = v)),
+          ],
           const SizedBox(height: 14),
           Section(
             title: t('Latest sales'),
-            child: recent.isEmpty
-                ? Empty(t('No sales yet today.'))
-                : Column(children: [
-                    for (final s in recent)
-                      Line(
-                        strike: s['voided'] == true,
-                        lead: Avatar('${s['number'] ?? '-'}'),
-                        title: (s['lines'] as List? ?? const []).map((l) => '${(l as Map)['name']}').take(3).join(', '),
-                        subtitle: '${timeOf(parseTime(s['at']) ?? today)}, ${t(_method('${s['method']}'))}${s['pending'] == true ? ', ${t('waiting')}' : ''}',
-                        trailing: Text(money(s['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        onTap: () => showReceipt(context, s),
-                      ),
-                  ]),
+            child: PagedList<Map<String, dynamic>>(
+              items: recent,
+              empty: t('No sales yet today.'),
+              hint: t('Search by number, item or customer'),
+              tags: {'cash': t('Cash'), 'mpesa': 'M-Pesa', 'bank': t('Bank'), if (books.may('credit')) 'credit': t('Credit')},
+              tagOf: (s) => '${s['method']}',
+              textOf: (s) => '${s['number'] ?? ''} ${(s['lines'] as List? ?? const []).map((l) => '${(l as Map)['name']}').join(' ')} ${books.customer('${s['customer']}')?['name'] ?? ''}',
+              itemBuilder: (s) => Line(
+                strike: s['voided'] == true,
+                lead: Avatar('${s['number'] ?? '-'}'),
+                title: (s['lines'] as List? ?? const []).map((l) => '${(l as Map)['name']}').take(3).join(', '),
+                subtitle: '${timeOf(parseTime(s['at']) ?? today)}, ${t(_method('${s['method']}'))}${s['pending'] == true ? ', ${t('waiting')}' : ''}',
+                trailing: Text(money(s['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () => showReceipt(context, s),
+              ),
+            ),
           ),
         ],
       ),

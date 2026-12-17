@@ -9,57 +9,88 @@ import '../../core/session.dart';
 import '../../core/widgets.dart';
 import 'receipt_sheet.dart';
 
-/// Quotations: prices written for customers who have not paid yet. Listed newest first,
-/// thirty at a time, and filtered by open, sold or cancelled.
-class QuotationsScreen extends StatefulWidget {
+/// Quotations: prices written for customers who have not paid yet, newest first, filtered by state and searched by name,
+/// phone or number, twenty to a page.
+class QuotationsScreen extends StatelessWidget {
   const QuotationsScreen({super.key});
 
   @override
-  State<QuotationsScreen> createState() => _QuotationsScreenState();
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ScrollPage(children: [
+      Text(t('Invoices'), style: text.headlineMedium),
+      Text(t('Prices written for customers who have not paid yet. Open one to download it or record the sale.'), style: text.bodySmall),
+      const SizedBox(height: 12),
+      const QuotationsBody(),
+    ]);
+  }
 }
 
-class _QuotationsScreenState extends State<QuotationsScreen> {
+class QuotationsBody extends StatefulWidget {
+  const QuotationsBody({super.key});
+
+  @override
+  State<QuotationsBody> createState() => _QuotationsBodyState();
+}
+
+class _QuotationsBodyState extends State<QuotationsBody> {
+  final _find = TextEditingController();
   String _state = 'open';
-  int _shown = 30;
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final books = SessionScope.of(context).books!;
     final text = Theme.of(context).textTheme;
-    final all = books.quotes.where((q) => _state == 'all' || q['state'] == _state).toList();
-    final list = all.take(_shown).toList();
-    return ScrollPage(children: [
-      Text(t('Invoices'), style: text.headlineMedium),
-      Text(t('Prices written for customers who have not paid yet. Open one to download it or record the sale.'), style: text.bodySmall),
-      const SizedBox(height: 12),
-      Seg<String>(
-        items: {'open': t('Open'), 'sold': t('Sold'), 'cancelled': t('Cancelled'), 'all': t('All')},
-        value: _state,
-        onChanged: (v) => setState(() {
-          _state = v;
-          _shown = 30;
-        }),
+    final q = _find.text.trim().toLowerCase();
+    final all = books.quotes.where((x) {
+      if (_state != 'all' && x['state'] != _state) return false;
+      return q.isEmpty || '${x['number'] ?? ''} ${x['name'] ?? ''} ${x['phone'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+    final pages = (all.length / 20).ceil().clamp(1, 1 << 20);
+    final page = _page.clamp(0, pages - 1);
+    final list = all.skip(page * 20).take(20).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: _find,
+        onChanged: (_) => setState(() => _page = 0),
+        decoration: InputDecoration(hintText: t('Name, phone or number'), prefixIcon: const Icon(Icons.search_rounded, size: 20)),
+      ),
+      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Seg<String>(
+          items: {'open': t('Open'), 'sold': t('Sold'), 'cancelled': t('Cancelled'), 'all': t('All')},
+          value: _state,
+          onChanged: (v) => setState(() {
+            _state = v;
+            _page = 0;
+          }),
+        ),
       ),
       const SizedBox(height: 12),
       if (list.isEmpty)
         Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Center(child: Text(t('No invoices here.'), style: text.bodySmall)))
       else
-        for (final q in list)
+        for (final x in list)
           Line(
-            title: '${q['number'] == null ? '' : '${q['number']}  '}${'${q['name'] ?? ''}'.isEmpty ? t('Customer') : q['name']}',
-            subtitle: '${dayShort(parseTime(q['at']) ?? DateTime.now())} ${timeOf(parseTime(q['at']) ?? DateTime.now())}',
-            strike: q['state'] == 'cancelled',
+            title: '${x['number'] == null ? '' : '${x['number']}  '}${'${x['name'] ?? ''}'.isEmpty ? t('Customer') : x['name']}',
+            subtitle: '${dayShort(parseTime(x['at']) ?? DateTime.now())} ${timeOf(parseTime(x['at']) ?? DateTime.now())}',
+            strike: x['state'] == 'cancelled',
             trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('TSh ${money(q['total'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('TSh ${money(x['total'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
-              QuoteState(state: '${q['state']}'),
+              QuoteState(state: '${x['state']}'),
             ]),
-            onTap: () => openQuotation(context, '${q['id']}'),
+            onTap: () => openQuotation(context, '${x['id']}'),
           ),
-      if (all.length > list.length) ...[
-        const SizedBox(height: 10),
-        SoftButton(label: t('Show more'), icon: Icons.expand_more_rounded, onTap: () => setState(() => _shown += 30)),
-      ],
+      PageArrows(page: page, pages: pages, onChanged: (v) => setState(() => _page = v)),
     ]);
   }
 }
@@ -106,7 +137,7 @@ class _QuotationSheetState extends State<_QuotationSheet> {
   Future<void> _pdf(Books books) async {
     try {
       final res = await books.api.post('/reports/ticket/', body: {'kind': 'quote', 'id': widget.id});
-      await launchUrl(Uri.parse('${res['url']}'), mode: LaunchMode.externalApplication);
+      await launchUrl(Uri.parse('${res['url']}?dl=1'), mode: LaunchMode.externalApplication);
     } on ApiError catch (e) {
       if (mounted) say(context, e.offline ? t('The PDF needs internet. You can still send it on WhatsApp.') : e.message, error: true);
     }

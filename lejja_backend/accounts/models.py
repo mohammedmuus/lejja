@@ -16,7 +16,7 @@ ADMIN_ROLES = [
 ]
 ROLE_AREAS = {
     "finance": {"dashboard", "shops", "subscriptions", "payments"},
-    "support": {"dashboard", "shops", "people", "support", "messages", "voice"},
+    "support": {"dashboard", "shops", "people", "support", "messages", "testimonials", "voice"},
 }
 LANG_CHOICES = [("en", "English"), ("sw", "Kiswahili")]
 THEME_CHOICES = [("light", "Light"), ("dark", "Dark")]

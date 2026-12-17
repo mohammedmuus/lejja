@@ -12,6 +12,16 @@ def contact_stamp():
     return signing.dumps(int(time.time()), salt=FORM_SALT)
 
 
+def human(raw, data):
+    """False when the hidden trap field was filled, or the form came back too fast or too late."""
+    try:
+        elapsed = time.time() - int(signing.loads(raw.get("stamp", ""), salt=FORM_SALT))
+        bad = elapsed < MIN_SECONDS or elapsed > MAX_SECONDS
+    except (signing.BadSignature, TypeError, ValueError):
+        bad = True
+    return not (bad or data.get("nickname"))
+
+
 class ContactForm(forms.Form):
     """The contact form on the landing page. A hidden trap field and a signed time stamp keep robots out."""
 
@@ -45,5 +55,37 @@ class ContactForm(forms.Form):
         except (signing.BadSignature, TypeError, ValueError):
             bad = True
         if bad or data.get("nickname"):
+            raise forms.ValidationError("Please try that again.")
+        return data
+
+
+class TestimonialForm(forms.Form):
+    """A shop owner's few words for the website. The same trap field and time stamp as the contact form."""
+
+    name = forms.CharField(max_length=80)
+    shop = forms.CharField(max_length=120, required=False)
+    area = forms.CharField(max_length=80, required=False)
+    message = forms.CharField(max_length=400, min_length=15)
+    nickname = forms.CharField(required=False, max_length=50)
+    stamp = forms.CharField(required=False)
+
+    def clean_name(self):
+        return " ".join(self.cleaned_data["name"].split())
+
+    def clean_shop(self):
+        return " ".join(self.cleaned_data.get("shop", "").split())
+
+    def clean_area(self):
+        return " ".join(self.cleaned_data.get("area", "").split())
+
+    def clean_message(self):
+        text = " ".join(self.cleaned_data["message"].split())
+        if "http://" in text.lower() or "https://" in text.lower() or "www." in text.lower():
+            raise forms.ValidationError("Please leave links out.")
+        return text
+
+    def clean(self):
+        data = super().clean()
+        if not human(self.data, data):
             raise forms.ValidationError("Please try that again.")
         return data
